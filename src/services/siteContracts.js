@@ -137,6 +137,21 @@ export const siteContractsService = {
     return must(result)
   },
 
+  async lastApprovedCountDate(siteId) {
+    try {
+      const { data, error } = await supabase.from('stock_counts').select('count_date')
+        .eq('site_id', siteId).eq('status', 'approved').order('count_date', { ascending: false }).limit(1)
+      return error ? null : data?.[0]?.count_date || null
+    } catch { return null }
+  },
+
+  async updateReceiptDetails(id, { supplier, ref, photoPath, notes, requisitionId }) {
+    return must(await supabase.rpc('update_material_receipt_details', {
+      p_id: id, p_supplier: supplier, p_ref: ref, p_photo_path: photoPath || null,
+      p_notes: notes, p_requisition_id: requisitionId || null,
+    }))
+  },
+
   async recordReceipt({ itemId, receivedOn, qtyDelivered, qtyAccepted, rejectionReason, supplier, ref, photoPath, notes, late_reason, requisitionId, unitCost, paymentRequestId }) {
     return must(await supabase.rpc('record_material_receipt', {
       p_item_id: itemId,
