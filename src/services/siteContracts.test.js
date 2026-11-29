@@ -122,3 +122,32 @@ it('updateBreakage whitelists three keys and surfaces zero-row and database fail
   state.resolve = () => ({ data: null, error: { message: 'Only 70 blocks are ready.' } })
   await expect(siteContractsService.updateBreakage('h', patch)).rejects.toMatchObject({ message: 'Only 70 blocks are ready.' })
 })
+
+it('reads only the latest approved stock-count date and returns null on empty/error results', async () => {
+  state.mock.calls.length = 0
+  state.resolve = () => ({ data: [{ count_date: '2026-11-27' }], error: null })
+  await expect(siteContractsService.lastApprovedCountDate('s')).resolves.toBe('2026-11-27')
+  expect(state.mock.calls[0]).toEqual({ table: 'stock_counts', ops: [
+    ['select', 'count_date'], ['eq', 'site_id', 's'], ['eq', 'status', 'approved'],
+    ['order', 'count_date', { ascending: false }], ['limit', 1],
+  ] })
+  state.resolve = () => ({ data: [], error: null })
+  await expect(siteContractsService.lastApprovedCountDate('s')).resolves.toBeNull()
+  state.resolve = () => ({ data: null, error: { message: 'Not readable' } })
+  await expect(siteContractsService.lastApprovedCountDate('s')).resolves.toBeNull()
+  state.resolve = () => { throw new Error('Network failure') }
+  await expect(siteContractsService.lastApprovedCountDate('s')).resolves.toBeNull()
+})
+it('sends detail RPC arguments, null photo to retain it, and null requisition to unlink', async () => {
+  state.mock.calls.length = 0
+  state.resolve = () => ({ data: { id: 'receipt', photo_path: 'existing.jpg' }, error: null })
+  const details = { supplier: 'Vendor', ref: 'WB1', notes: 'Updated note', requisitionId: '' }
+  await expect(siteContractsService.updateReceiptDetails('receipt', details)).resolves.toMatchObject({ photo_path: 'existing.jpg' })
+  expect(state.mock.calls[0]).toEqual({ rpc: 'update_material_receipt_details', args: {
+    p_id: 'receipt', p_supplier: 'Vendor', p_ref: 'WB1', p_notes: 'Updated note', p_photo_path: null, p_requisition_id: null,
+  } })
+  await siteContractsService.updateReceiptDetails('receipt', { ...details, photoPath: 'new.jpg', requisitionId: 'req' })
+  expect(state.mock.calls[1].args).toMatchObject({ p_photo_path: 'new.jpg', p_requisition_id: 'req' })
+  state.resolve = () => ({ data: null, error: { message: 'This delivery is voided.' } })
+  await expect(siteContractsService.updateReceiptDetails('receipt', details)).rejects.toMatchObject({ message: 'This delivery is voided.' })
+})

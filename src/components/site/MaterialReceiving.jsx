@@ -16,7 +16,8 @@ import { theme, ui, Pill, fmtDec, fmtNaira, fmtDate, ErrorBox, SkeletonRows, Pho
 // Phase 7B-1 — every material delivery checked on arrival. Writes go through
 // the record_material_receipt RPC, which adds ONLY the accepted quantity to
 // stock; corrections are void + re-record (void_material_receipt adds an
-// offsetting 'out' movement — receipts are never edited).
+// offsetting 'out' movement). Supply-only receipts do not change stock;
+// descriptive details can be updated without changing quantities or dates.
 
 export const RECEIVING_WRITE_ROLES = ['md', 'store_officer', 'production_manager', 'assistant_production_manager']
 export const RECEIVING_VOID_ROLES = ['md', 'store_officer']
@@ -51,9 +52,12 @@ export const ReceivingForm = withAssignedSite(MaterialReceiptForm)
 function MaterialReceiptForm({ onSaved, assignedSiteId, initialSiteId, receipts = [], onNavigate }) {
   const { sites, error: sitesError } = useSites()
   const [siteId, setSiteId] = useState(assignedSiteId || initialSiteId || DUTSE_SITE_ID)
+  const count = useSiteRead(async () => ({ siteId, date: await siteContractsService.lastApprovedCountDate(siteId) }), [siteId])
+  const countDate = count.data?.siteId === siteId ? count.data.date : null
   const [items, setItems] = useState([])
   const [itemsErr, setItemsErr] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const supplyOnly = !!countDate && !!form.receivedOn && form.receivedOn <= countDate
   const lateEntry = useLateReason(form.receivedOn)
   const [busy, setBusy] = useState(false)
   const [confirmWeight, setConfirmWeight] = useState(false)
@@ -143,6 +147,8 @@ function MaterialReceiptForm({ onSaved, assignedSiteId, initialSiteId, receipts 
           photoWarn = ` The photo did not upload (${pe.message}); the delivery was saved without it.`
         }
       }
+      const savedCountDate = await siteContractsService.lastApprovedCountDate(siteId) || countDate
+      const savedSupplyOnly = !!savedCountDate && form.receivedOn <= savedCountDate
       await siteContractsService.recordReceipt({
         ...lateEntry.payload,
         ...(chosenPayment ? { paymentRequestId: chosenPayment.id } : {}),
@@ -158,12 +164,16 @@ function MaterialReceiptForm({ onSaved, assignedSiteId, initialSiteId, receipts 
         photoPath,
         notes: form.notes.trim(),
       })
-      setOk(`Delivery recorded. ${fmtDec(Number(accRaw) * factor)} ${item.unit} added to ${item.name} stock.${photoWarn}`)
+      setOk(savedSupplyOnly
+        ? `Delivery recorded for supply only (before the ${fmtDate(savedCountDate)} stock count). Stock not changed.${photoWarn}`
+        : `Delivery recorded. ${fmtDec(Number(accRaw) * factor)} ${item.unit} added to ${item.name} stock.${photoWarn}`)
       lateEntry.reset()
       refreshRequests()
       setForm(f => ({ ...emptyForm(), receivedOn: f.receivedOn }))
-      const fresh = await siteContractsService.listSiteItems(siteId).catch(() => null)
-      if (fresh) setItems(fresh)
+      if (!savedSupplyOnly) {
+        const fresh = await siteContractsService.listSiteItems(siteId).catch(() => null)
+        if (fresh) setItems(fresh)
+      }
       onSaved?.()
     } catch (e2) {
       if (!lateEntry.handleError(e2)) setErr(e2)
@@ -229,6 +239,7 @@ function MaterialReceiptForm({ onSaved, assignedSiteId, initialSiteId, receipts 
         <div style={ui.field}>
           <label style={ui.label} htmlFor="rcv-date">Date received *</label>
           <input id="rcv-date" type="date" max={lagosToday()} style={ui.input} value={form.receivedOn} onChange={e => { lateEntry.reset(); set('receivedOn')(e) }} />
+          {supplyOnly && <div style={{ ...ui.hint, color: theme.accent }}>Before the {fmtDate(countDate)} stock count — this will be recorded for supply only. Stock will not change (the count already holds it).</div>}
         </div>
         <div style={ui.field}>
           <label style={ui.label} htmlFor="rcv-del">Delivered *</label>
@@ -306,6 +317,60 @@ function MaterialReceiptForm({ onSaved, assignedSiteId, initialSiteId, receipts 
   )
 }
 
+function ReceiptDetails({ row, sites, onCancel, onSaved }) {
+  const [form, setForm] = useState({ supplier: row.supplier_or_source || '', ref: row.truck_or_waybill_ref || '', notes: row.notes || '', requisitionId: row.requisition_id || '', photo: null })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const statuses = [...RECEIPT_STATUSES, 'closed']
+  const requisitions = useSiteRead(() => requisitionsService.list(row.site_id, statuses), [row.site_id])
+  const options = (requisitions.data || []).filter(r => r.site_id === row.site_id && statuses.includes(r.status))
+  const ownName = form.supplier.trim() && row.received_by_name?.trim() && form.supplier.trim().toLowerCase() === row.received_by_name.trim().toLowerCase()
+  const set = key => e => setForm(f => ({ ...f, [key]: e.target.value }))
+  return <ConfirmDialog title="Add details" confirmLabel="Save details" busy={busy} onCancel={onCancel} onConfirm={async () => {
+    if (busy) return
+    setBusy(true); setError(null)
+    try {
+      let photoPath = null
+      if (form.photo) photoPath = await siteContractsService.uploadPhoto({
+        siteCode: sites.find(s => s.id === row.site_id)?.code, kind: 'receipts', date: row.received_on,
+        file: await compressImage(form.photo),
+      })
+      await siteContractsService.updateReceiptDetails(row.id, {
+        supplier: form.supplier.trim(), ref: form.ref.trim(), notes: form.notes.trim(),
+        photoPath, requisitionId: form.requisitionId || null,
+      })
+      await onSaved()
+    } catch (e) { setError(e) }
+    finally { setBusy(false) }
+  }}>
+    <div style={{ maxHeight: '60vh', overflowY: 'auto', minWidth: 0 }}>
+    <div style={ui.field}><label style={ui.label} htmlFor="details-supplier">Supplier / vendor</label>
+      <input id="details-supplier" style={ui.input} value={form.supplier} onChange={set('supplier')} />
+      {ownName && <div style={{ ...ui.hint, color: theme.accent }}>Enter the vendor who supplied it, not your own name.</div>}
+    </div>
+    <div style={ui.field}><label style={ui.label} htmlFor="details-ref">Truck / waybill / delivery note no.</label>
+      <input id="details-ref" style={ui.input} value={form.ref} onChange={set('ref')} />
+    </div>
+    <div style={ui.field}><label style={ui.label} htmlFor="details-requisition">Requisition</label>
+      <select id="details-requisition" style={ui.input} value={form.requisitionId} onChange={set('requisitionId')}>
+        <option value="">None</option>
+        {form.requisitionId && !options.some(r => r.id === form.requisitionId) && <option value={form.requisitionId}>Current requisition</option>}
+        {options.map(r => <option key={r.id} value={r.id}>{r.reference} — {number(r.qty_total)} blocks</option>)}
+      </select>
+      <ErrorBox error={requisitions.error} />
+    </div>
+    <div style={ui.field}><label style={ui.label} htmlFor="details-notes">Notes</label>
+      <textarea id="details-notes" style={ui.textarea} value={form.notes} onChange={set('notes')} />
+    </div>
+    <div style={ui.field}><label style={ui.label} htmlFor="details-photo">Photo</label>
+      <input id="details-photo" style={{ ...ui.input, paddingTop: 10 }} type="file" accept="image/*" capture="environment" onChange={e => setForm(f => ({ ...f, photo: e.target.files?.[0] || null }))} />
+    </div>
+    <p style={ui.hint}>Quantities and dates can't change here — to correct those, the MD or Store Officer voids the delivery and it is recorded again.</p>
+    <ErrorBox error={error} />
+    </div>
+  </ConfirmDialog>
+}
+
 function MaterialReceiving({ userProfile, initialSiteId, onNavigate }) {
   const canWrite = hasRole(userProfile, ...RECEIVING_WRITE_ROLES)
   const canVoid = hasRole(userProfile, ...RECEIVING_VOID_ROLES)
@@ -314,6 +379,7 @@ function MaterialReceiving({ userProfile, initialSiteId, onNavigate }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
+  const [detailsTarget, setDetailsTarget] = useState(null)
   const [voidTarget, setVoidTarget] = useState(null)
   const [voidReason, setVoidReason] = useState('')
   const [voidBusy, setVoidBusy] = useState(false)
@@ -393,6 +459,7 @@ function MaterialReceiving({ userProfile, initialSiteId, onNavigate }) {
                       <td style={ui.td}>{site}</td>
                       <td style={ui.td}>
                         {r.item?.name || '—'}
+                        {r.supply_only && <div style={{ marginTop: 4 }}><Pill label="Supply only" color={theme.accent} /><div style={ui.hint}>Before a stock count — stock not changed</div></div>}
                         {r.payment_request_id && <div style={{ marginTop: '4px' }}>
                           <Pill label={r.payment_request?.reference ? `Paid by ${r.payment_request.reference}` : 'Linked to payment request'} color={theme.blue} />
                         </div>}
@@ -413,6 +480,7 @@ function MaterialReceiving({ userProfile, initialSiteId, onNavigate }) {
                               ref: r.truck_or_waybill_ref, reason: r.rejection_reason, hasPhoto: !!r.photo_path,
                             })} />
                           )}
+                          {canWrite && !r.voided && <button type="button" style={ui.btn()} onClick={() => setDetailsTarget(r)}>Add details</button>}
                           {canVoid && !r.voided && (
                             <button type="button" style={ui.small(theme.red)} onClick={() => { setVoidTarget(r); setVoidReason(''); setVoidErr(null) }}>Void</button>
                           )}
@@ -426,10 +494,11 @@ function MaterialReceiving({ userProfile, initialSiteId, onNavigate }) {
         )}
       </div>
 
+      {detailsTarget && <ReceiptDetails key={detailsTarget.id} row={detailsTarget} sites={sites} onCancel={() => setDetailsTarget(null)} onSaved={async () => { setDetailsTarget(null); await load() }} />}
       {voidTarget && (
         <ConfirmDialog
           title={`Void delivery of ${voidTarget.item?.name || 'item'} on ${fmtDate(voidTarget.received_on)}?`}
-          body={`This removes ${fmtDec(voidTarget.qty_accepted)} ${voidTarget.item?.unit || ''} from stock with an offsetting entry. The record stays, marked void. Record the delivery again if it needs correcting.`}
+          body={voidTarget.supply_only ? 'This supply-only delivery will be marked void. Stock will not change.' : `This removes ${fmtDec(voidTarget.qty_accepted)} ${voidTarget.item?.unit || ''} from stock with an offsetting entry. The record stays, marked void. Record the delivery again if it needs correcting.`}
           confirmLabel="Void delivery" danger busy={voidBusy} confirmDisabled={!voidReason.trim()}
           onCancel={() => setVoidTarget(null)} onConfirm={doVoid}
         >

@@ -1662,7 +1662,7 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - `void_material_receipt` voids a supply-only receipt without a stock reversal.
   - New `update_material_receipt_details(id, supplier, ref, photo_path, notes, requisition_id)` — receiving roles at that site; quantities and dates stay locked; photo kept when none is sent.
   - Linked Life Camp's 4 unlinked receipts (17, 18, 21 Nov cement; 19 Nov diesel) to REQ-LIFECAMP-BIL-001.
-- **Next:** b24 UI — "supply only" hint and success text, Supply-only pill, "Add details" dialog.
+- b24: supply-only hint and success text, Supply-only pill, Add details dialog (vendor, delivery note, requisition, notes, photo).
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.

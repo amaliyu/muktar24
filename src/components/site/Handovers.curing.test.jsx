@@ -33,11 +33,12 @@ vi.mock('../SitePicker', () => ({
   useSites: () => ({ sites: [{ id: 'site', name: 'Kado', site_type: 'client_site' }, { id: 'other', name: 'Life Camp', site_type: 'client_site' }] }),
 }))
 beforeEach(() => {
+  vi.setSystemTime(new Date('2026-11-26T10:00:00Z'))
   vi.clearAllMocks(); f.rows = []
   siteContractsService.curedStock.mockResolvedValue(stock)
   siteContractsService.createHandover.mockResolvedValue({ id: 'saved' })
 })
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 it('shows ready stock, next date, and requires a trimmed 10-character early reason', async () => {
   await form()
   expect(await screen.findByText(/Ready to hand over/)).toHaveTextContent('Ready to hand over (14+ days old): 70. Next 314 ready on')

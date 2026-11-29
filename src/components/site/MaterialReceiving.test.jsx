@@ -12,6 +12,7 @@ vi.mock('../../services/sites', () => ({
 vi.mock('../../services/siteContracts', () => ({
   lagosToday: () => '2026-12-21',
   siteContractsService: {
+    lastApprovedCountDate: vi.fn(async () => null),
     listSupplierNames: vi.fn(async () => ['Approved Quarry', 'Previous Supplier']),
     openMaterialRequests: vi.fn(async () => []),
     listSiteItems: vi.fn(async () => [
