@@ -1655,6 +1655,15 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - `20261126162115_life_camp_diesel_two_yardsticks`: Life Camp `diesel_l_per_day` = 12, `diesel_l_per_1000` = 17 (interim until its machine capacity is known; proper figure = daily litres ÷ capacity). Re-judged quietly; no Life Camp diesel line flagged (17 Nov 1.3 L over, 22 Nov 0.8 L over — below the 3 L minimum).
 - MD: Bilaad asked for vendor invoices — labour/opex is paid to APCL, other materials are paid to the vendors who supply them.
 
+### Deliveries before a stock count — supply only (MD 2026-11-29)
+- Abubakar could not record Life Camp's 17–23 Nov deliveries: the MD approved the 23 Nov opening counts on 27 Nov, and `fn_stock_count_lock` refuses stock movements on or before an approved count. The count already holds what was left of those deliveries, but they are still needed for supply against REQ-001 and to check vendor invoices (Bilaad pays vendors directly; labour/opex is paid to APCL).
+- **DB** (`20261129165908_supply_only_receipts_and_details`):
+  - `material_receipts.supply_only`; `record_material_receipt` saves a delivery dated on or before the latest approved count as supply only — no stock movement, stock and unit cost unchanged, note "Before the 23 Nov stock count — recorded for supply only, stock not changed." It still counts as received against its requisition.
+  - `void_material_receipt` voids a supply-only receipt without a stock reversal.
+  - New `update_material_receipt_details(id, supplier, ref, photo_path, notes, requisition_id)` — receiving roles at that site; quantities and dates stay locked; photo kept when none is sent.
+  - Linked Life Camp's 4 unlinked receipts (17, 18, 21 Nov cement; 19 Nov diesel) to REQ-LIFECAMP-BIL-001.
+- **Next:** b24 UI — "supply only" hint and success text, Supply-only pill, "Add details" dialog.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
