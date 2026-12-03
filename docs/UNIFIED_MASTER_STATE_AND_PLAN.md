@@ -1664,6 +1664,11 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - Linked Life Camp's 4 unlinked receipts (17, 18, 21 Nov cement; 19 Nov diesel) to REQ-LIFECAMP-BIL-001.
 - b24: supply-only hint and success text, Supply-only pill, Add details dialog (vendor, delivery note, requisition, notes, photo).
 
+### Stock counts of 27 Nov (MD 2026-12-03)
+- The count review page shows the app figures frozen at submission; Approve recomputes from the records as they stand (`review_stock_count`). Life Camp's 27 Nov count was submitted before Abubakar's back-dated entries, so the page showed 3/8 −11.33 t and dust −7.74 t while the real position is 3/8 −36.1 t and dust −0.08 t.
+- `20261203074110_life_camp_merge_duplicate_diesel_item`: a duplicate Life Camp item "diesel " (created 29 Nov) held two 30 L deliveries; both moved to the Bilaad diesel item, the duplicate's count line and the item removed.
+- Life Camp 27 Nov count held for Kayode's explanation (3/8 timing/estimate, diesel 15 L). Kado 27 Nov count approved 3 Dec: cement −11 bags (₦127,600), diesel −40 L (₦78,800), dust +25.85 t (₦439,450) — Kayode to explain with Umar.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
