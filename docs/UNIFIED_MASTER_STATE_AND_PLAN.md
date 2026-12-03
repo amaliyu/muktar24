@@ -1669,6 +1669,18 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - `20261203074110_life_camp_merge_duplicate_diesel_item`: a duplicate Life Camp item "diesel " (created 29 Nov) held two 30 L deliveries; both moved to the Bilaad diesel item, the duplicate's count line and the item removed.
 - Life Camp 27 Nov count held for Kayode's explanation (3/8 timing/estimate, diesel 15 L). Kado 27 Nov count approved 3 Dec: cement −11 bags (₦127,600), diesel −40 L (₦78,800), dust +25.85 t (₦439,450) — Kayode to explain with Umar.
 
+### Blocks in the yard on the stock count (MD 2026-12-03)
+- Kayode asked for a place to enter the block count on the stock count form. MD: build as recommended — one line per block type, counted vs the app's yard figure; a shortage is posted as lost, a surplus is flagged, not added.
+- **DB** (`20261203222549_stock_count_blocks_in_yard`):
+  - New `stock_count_block_lines(count_id, block_type, counted_qty, system_qty, variance_qty, over_tolerance, lost_posted, note)`; read via the count's site, same roles as stock counts.
+  - `fn_site_blocks_as_of(site, type, date)` = batched (date_cured ≤ date) − damage after batching (batch or handover rows) − handed over (≤ date). Same basis as `v_site_yard`.
+  - `stock_count_sheet` returns `block_types` (client sites only: types in batches or production).
+  - `submit_stock_count(..., p_block_lines jsonb default '[]')` replaces the 6-argument version (old calls still work). Whole numbers ≥ 0; outside tolerance when |difference| > max(20, 1% of the app figure); block differences go in the MD's notification.
+  - `review_stock_count` approve recomputes each block line from the records. Shortage → `damage_log` stage curing on the oldest batches with blocks left (dated the count date, note "Lost in the yard — stock count of …", late_reason "Posted by the approved stock count of …"), lowering the yard and ready-to-hand-over figures. Surplus → site users told "More blocks counted than recorded" and ICO follow-up `count-blocks-surplus:<count_id>`. Block lines count towards "outside tolerance".
+  - New `stock_count_current_figures(count_id)` (MD/ICO): app figure and difference now for every item and block line, plus `changed_since_submit`.
+- Tested (rolled back): Life Camp counted 100 under 7,780 → 100 posted on APC-BATCH-086, yard and ready both −100; Kado 50 over → no change to the yard, follow-up and site notice made; the old 6-argument call still works.
+- b25: block count inputs on the count form, block lines on the review page, "app figure now" with a changed-since-submission notice.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
