@@ -6,14 +6,15 @@ async function result(query) {
   return data
 }
 
-const countFields = 'id, site_id, count_date, is_opening, status, notes, counted_by_name, created_at, reviewed_by_name, reviewed_at, review_note, lines:stock_count_lines(id, item_id, counted_qty, system_qty, variance_qty, variance_pct, unit_cost, variance_value, over_tolerance, note, item:item_id(name, unit, material, owner))'
+const countFields = 'id, site_id, count_date, is_opening, status, notes, counted_by_name, created_at, reviewed_by_name, reviewed_at, review_note, lines:stock_count_lines(id, item_id, counted_qty, system_qty, variance_qty, variance_pct, unit_cost, variance_value, over_tolerance, note, item:item_id(name, unit, material, owner)), block_lines:stock_count_block_lines(id, block_type, counted_qty, system_qty, variance_qty, over_tolerance, lost_posted, note)'
 
 export const stockCounts = {
   sheet: siteId => result(supabase.rpc('stock_count_sheet', { p_site_id: siteId })),
-  submit: (siteId, date, lines, notes, opening, lateReason) => result(supabase.rpc('submit_stock_count', {
+  submit: (siteId, date, lines, notes, opening, lateReason, blockLines = []) => result(supabase.rpc('submit_stock_count', {
     p_site_id: siteId, p_count_date: date, p_lines: lines, p_notes: notes || null,
-    p_is_opening: opening, ...(lateReason ? { p_late_reason: lateReason } : {}),
+    p_is_opening: opening, p_block_lines: Array.isArray(blockLines) ? blockLines : [], ...(lateReason ? { p_late_reason: lateReason } : {}),
   })),
+  currentFigures: id => result(supabase.rpc('stock_count_current_figures', { p_count_id: id })),
   review: (id, action, note) => result(supabase.rpc('review_stock_count', {
     p_count_id: id, p_action: action, p_note: note || null,
   })),

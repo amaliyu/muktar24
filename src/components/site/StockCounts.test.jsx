@@ -15,6 +15,7 @@ vi.mock('../../lib/supabase', async () => {
     if (table === 'rpc:my_assigned_site') return { data: null }
     if (table === 'rpc:my_effective_roles') return { data: [f.role] }
     if (table === 'rpc:stock_count_sheet') return { data: f.sheet }
+    if (table === 'rpc:stock_count_current_figures') return { data: f.current, error: f.currentError }
     if (table === 'rpc:submit_stock_count') return { data: 'count' }
     if (table === 'rpc:review_stock_count') return { data: null, error: f.reviewError }
     if (table === 'user_profiles') return { data: profile }
@@ -59,6 +60,7 @@ const fill = () => {
 }
 beforeEach(() => {
   f.calls.length = 0; f.count = detail; f.sheet = sheet; f.waiting = 0; f.matching = []; f.reviewError = null; f.role = 'ico'; f.notificationCount = false
+  f.current = { count_id: 'count', items: [], blocks: [], changed_since_submit: false }; f.currentError = null
 })
 afterEach(cleanup)
 
@@ -78,7 +80,7 @@ it('keeps the form blind, requires every number, defaults opening, and converts 
   click(submit)
   await waitFor(() => expect(saved).toHaveBeenCalledWith('count'))
   expect(rpc('submit_stock_count')[0]).toEqual({
-    p_site_id: 'kado', p_count_date: today, p_is_opening: true, p_notes: null,
+    p_site_id: 'kado', p_count_date: today, p_is_opening: true, p_notes: null, p_block_lines: [],
     p_lines: [{ item_id: 'dust', counted_qty: 30440, note: 'Weighed' }, { item_id: 'cement', counted_qty: 0, note: null }],
   })
   rerender(<CountForm key="new-site" sheet={{ ...sheet, has_approved_count: true }} onSaved={saved} />)
@@ -170,4 +172,140 @@ it('hides zero reminders and shows pending and due reminders when needed', async
   expect(open).toHaveBeenCalled()
   const week = f.calls.filter(call => call.table === 'stock_counts' && call.ops.some(op => op[0] === 'gte')).at(-1)
   expect(week.ops).toContainEqual(['gte', 'count_date', '2026-11-16'])
+})
+
+const blockType = '9 Inch 3 Hole Block'
+const blockLine = { id: 'blocks', block_type: blockType, counted_qty: 7680, system_qty: 8000, variance_qty: -320, over_tolerance: true, lost_posted: 320, note: 'Counted after stacking' }
+const withBlocks = { ...detail, block_lines: [blockLine] }
+const currentNotice = 'Records have changed since this count was submitted. The figures marked Now are what approval will use.'
+it('requires whole counts for every block type, keeps them blind, and sends the new block payload', async () => {
+  const saved = vi.fn()
+  render(<CountForm sheet={{ ...sheet, block_types: [blockType] }} onSaved={saved} />)
+  fill()
+  const submit = screen.getByRole('button', { name: 'Submit count' })
+  expect(submit).toBeDisabled()
+  expect(screen.getByText('Enter the quantity you physically counted for every item and block type. Enter zero when none is left.')).toBeInTheDocument()
+  expect(screen.queryByText(/App figure|59,091,026/)).toBeNull()
+  const count = screen.getByLabelText('Counted ' + blockType + ' (blocks)')
+  expect(count).toHaveAttribute('inputmode', 'numeric')
+  expect(count).toHaveAttribute('step', '1')
+  expect(count).toHaveAttribute('min', '0')
+  expect(count).toBeRequired()
+  change(count, '-1'); expect(submit).toBeDisabled()
+  change(count, '10.5')
+  expect(screen.getByText('Whole blocks only')).toBeInTheDocument()
+  expect(submit).toBeDisabled()
+  change(count, '7680')
+  expect(screen.queryByText('Whole blocks only')).toBeNull()
+  expect(submit).toBeEnabled()
+  click(submit)
+  await waitFor(() => expect(saved).toHaveBeenCalledWith('count'))
+  expect(rpc('submit_stock_count')[0].p_block_lines).toEqual([{ block_type: blockType, counted_qty: 7680, note: null }])
+})
+it('sends block types in sheet order, accepts zero, and trims optional notes', async () => {
+  render(<CountForm sheet={{ ...sheet, block_types: ['6 Inch Block', blockType] }} onSaved={() => {}} />)
+  fill()
+  change(screen.getByLabelText('Counted ' + blockType + ' (blocks)'), '20')
+  const submit = screen.getByRole('button', { name: 'Submit count' })
+  expect(submit).toBeDisabled()
+  change(screen.getByLabelText('Counted 6 Inch Block (blocks)'), '0')
+  change(screen.getByLabelText('Note for ' + blockType + ' (optional)'), '  At the back of the yard  ')
+  click(submit)
+  await waitFor(() => expect(rpc('submit_stock_count')[0].p_block_lines).toEqual([
+    { block_type: '6 Inch Block', counted_qty: 0, note: null },
+    { block_type: blockType, counted_qty: 20, note: 'At the back of the yard' },
+  ]))
+})
+it('renders block differences, tolerance and posted losses with whole-number formatting', () => {
+  render(<CountDetail count={withBlocks} />)
+  const blocks = within(screen.getByRole('region', { name: 'Blocks in the yard' }))
+  for (const header of ['Block type','Counted','App figure','Difference','Posted as lost','Note']) expect(blocks.getByText(header, { selector: 'th' })).toBeInTheDocument()
+  expect(blocks.getByText('7,680')).toBeInTheDocument()
+  expect(blocks.getByText('8,000')).toBeInTheDocument()
+  expect(blocks.getByText('-320')).toHaveStyle({ color: '#f06b6b' })
+  expect(blocks.getByText('Outside tolerance')).toBeInTheDocument()
+  expect(blocks.getByText('320')).toHaveStyle({ color: '#f06b6b' })
+  expect(blocks.getByText('Counted after stacking')).toBeInTheDocument()
+  expect(blocks.getByText(/On approval, blocks counted short/)).toBeInTheDocument()
+})
+it('shows the block shortage/surplus explanation in the approve confirmation', () => {
+  render(<CountDetail count={withBlocks} canReview onReviewed={vi.fn()} />)
+  click(screen.getByRole('button', { name: 'Approve', exact: true }))
+  expect(screen.getByText(/Approval updates stock to the count/)).toHaveTextContent('Extra blocks are not added')
+})
+it('renders surplus and zero block differences and no posted loss when none was posted', () => {
+  render(<CountDetail count={{ ...detail, status: 'approved', block_lines: [
+    { ...blockLine, variance_qty: 50, over_tolerance: false, lost_posted: 0 },
+    { ...blockLine, id: 'zero', block_type: '6 Inch Block', variance_qty: 0, over_tolerance: false, lost_posted: 0 },
+  ] }} />)
+  const blocks = within(screen.getByRole('region', { name: 'Blocks in the yard' }))
+  expect(blocks.getByText('+50')).toHaveStyle({ color: '#2dd4a0' })
+  expect(blocks.getByText('0')).toHaveStyle({ color: '#a0a7bf' })
+  expect(blocks.queryByText(/On approval, blocks counted short/)).toBeNull()
+  expect(blocks.queryByText('320')).toBeNull()
+})
+it.each(['md','ico'])('loads current figures for a submitted count as %s, with kg converted to tonnes', async role => {
+  f.count = withBlocks
+  f.current = { count_id: 'count', changed_since_submit: true,
+    items: [{ line_id: 'line', system_now: 32000, variance_now: -1560, value_now: -27500 }],
+    blocks: [{ line_id: 'blocks', system_now: 9000, variance_now: -1320 }],
+  }
+  render(<StockCountPage userProfile={{ role }} initial={{ id: 'count' }} />)
+  expect(await screen.findByText(currentNotice)).toHaveStyle({ color: '#f5a623' })
+  expect(rpc('stock_count_current_figures')).toEqual([{ p_count_id: 'count' }])
+  expect(screen.getByText('Now 32.00 tonnes')).toBeInTheDocument()
+  expect(screen.getByText('Now -1.56 tonnes')).toHaveStyle({ color: '#f06b6b' })
+  expect(screen.getByText('Now ₦-27,500')).toBeInTheDocument()
+  expect(screen.getByText('Now 9,000')).toBeInTheDocument()
+  expect(screen.getByText('Now -1,320')).toHaveStyle({ color: '#f06b6b' })
+})
+it('does not show a changed notice or Now values for unchanged lines', async () => {
+  f.count = withBlocks
+  f.current = { count_id: 'count', changed_since_submit: false,
+    items: [{ line_id: 'line', system_now: 28000, variance_now: 2440, value_now: 43000 }],
+    blocks: [{ line_id: 'blocks', system_now: 8000, variance_now: -320 }],
+  }
+  render(<StockCountPage userProfile={{ role: 'md' }} initial={{ id: 'count' }} />)
+  await waitFor(() => expect(rpc('stock_count_current_figures')).toHaveLength(1))
+  expect(screen.queryByText(currentNotice)).toBeNull()
+  expect(screen.queryByText(/^Now /)).toBeNull()
+})
+it.each(['accountant','board_member','production_manager'])('never loads current figures for %s', async role => {
+  render(<StockCountPage userProfile={{ role }} initial={{ id: 'count' }} />)
+  await screen.findByRole('region', { name: 'Stock count detail' })
+  expect(rpc('stock_count_current_figures')).toEqual([])
+})
+it.each(['approved','rejected'])('never loads current figures for an %s count', async status => {
+  f.count = { ...withBlocks, status }
+  render(<StockCountPage userProfile={{ role: 'md' }} initial={{ id: 'count' }} />)
+  await screen.findByRole('region', { name: 'Stock count detail' })
+  expect(rpc('stock_count_current_figures')).toEqual([])
+})
+it('shows a non-blocking hint when current figures fail and leaves approval available', async () => {
+  f.currentError = { code: '42501', message: 'Not allowed' }
+  render(<StockCountPage userProfile={{ role: 'md' }} initial={{ id: 'count' }} />)
+  const hint = 'Could not load the figures now — the figures shown are from when the count was submitted.'
+  expect(await screen.findByText(hint)).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled()
+  click(screen.getByRole('button', { name: 'Approve', exact: true }))
+  expect(screen.getByRole('button', { name: 'Approve count' })).toBeEnabled()
+})
+it('reloads current figures when count details reload and keeps client-owned values hidden', async () => {
+  f.current = { count_id: 'count', changed_since_submit: true, items: [{ line_id: 'client', system_now: 6, variance_now: -3, value_now: 99999 }], blocks: [] }
+  const { rerender } = render(<CountDetail count={detail} canSeeCurrent />)
+  expect(await screen.findByText('Now 6 bags')).toBeInTheDocument()
+  expect(screen.queryByText('Now ₦99,999')).toBeNull()
+  f.current = { count_id: 'count', changed_since_submit: true, items: [{ line_id: 'client', system_now: 2, variance_now: 1, value_now: 99999 }], blocks: [] }
+  rerender(<CountDetail count={{ ...detail, notes: 'Reloaded count' }} canSeeCurrent />)
+  expect(await screen.findByText('Now 2 bags')).toBeInTheDocument()
+  expect(screen.getByText('Now +1 bags')).toHaveStyle({ color: '#2dd4a0' })
+  expect(rpc('stock_count_current_figures')).toHaveLength(2)
+})
+it('adds a signed blocks difference to recent counts and embeds the block lines in reads', async () => {
+  f.count = { ...withBlocks, block_lines: [blockLine, { ...blockLine, id: 'second', variance_qty: 20 }] }
+  render(<StockCountPage userProfile={{ role: 'accountant' }} />)
+  expect(await screen.findByText(/Blocks difference -300/)).toBeInTheDocument()
+  const columns = f.calls.find(call => call.table === 'stock_counts').ops.find(op => op[0] === 'select')[1]
+  expect(columns).toContain('block_lines:stock_count_block_lines(id, block_type, counted_qty, system_qty, variance_qty, over_tolerance, lost_posted, note)')
 })
