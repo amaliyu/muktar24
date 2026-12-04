@@ -20,6 +20,7 @@ async function form(qty = 200) {
 vi.mock('../../services/siteContracts', () => ({
   lagosToday: () => '2026-11-26',
   siteContractsService: {
+    deliveryCost: vi.fn(async () => ({ totals: { loads: 0, blocks: 0 }, fills: [], days: [], yardsticks: { by_block_type: [{ block_type: '9 Inch Block', loading_rate_per_block: 10 }] } })), updateLoadingPaid: vi.fn(),
     curedStock: vi.fn(), createHandover: vi.fn(), updateBreakage: vi.fn(),
     listHandovers: vi.fn(async () => f.rows),
     listYard: vi.fn(async () => [{ site_id: 'site', block_type: '9 Inch Block', in_yard: 0 }]),
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks(); f.rows = []
   siteContractsService.curedStock.mockResolvedValue(stock)
   siteContractsService.createHandover.mockResolvedValue({ id: 'saved' })
+  siteContractsService.updateLoadingPaid.mockResolvedValue({ id: 'h' })
 })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 it('shows ready stock, next date, and requires a trimmed 10-character early reason', async () => {
@@ -180,4 +182,44 @@ it('retains the saved early reason when new breakage pushes an existing row over
   await waitFor(() => expect(dialog.getByRole('button', { name: 'Save breakage' })).toBeEnabled())
   fireEvent.change(dialog.getByLabelText('Broken while loading'), { target: { value: '11' } })
   expect(dialog.getByLabelText('Reason for handing over early')).toHaveValue('Existing urgent client request')
+})
+
+it.each([['', null], ['4000', 4000]])('saves loader pay %s as %s and shows the rate-based budget', async (raw, expected) => {
+  await form(60)
+  expect(await screen.findByText('Budget: ₦600 (₦10 per block)')).toBeInTheDocument()
+  change('Loaders paid (₦)', raw)
+  fireEvent.click(save())
+  await waitFor(() => expect(siteContractsService.createHandover).toHaveBeenCalledWith(expect.objectContaining({ loading_paid: expected })))
+})
+it('rejects negative loader pay', async () => {
+  await form(60)
+  change('Loaders paid (₦)', '-5')
+  expect(save()).toBeDisabled()
+  expect(screen.getByText('Enter what the loaders were paid, or leave it blank.')).toBeInTheDocument()
+})
+it('edits loader pay without requiring a late reason, and refreshes delivery costs', async () => {
+  f.rows = [{ id: 'h', site_id: 'site', handover_date: '2026-11-01', block_type: '9 Inch Block', qty_handed_over: 400, loading_paid: null }]
+  render(<Handovers userProfile={{ role: 'md' }} />)
+  expect(await screen.findByText('Loader pay not recorded')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit loader pay' }))
+  const dlg = within(screen.getByRole('button', { name: 'Save loader pay' }).parentElement.parentElement)
+  expect(dlg.getByLabelText('Loaders paid (₦)')).toHaveValue(null)
+  expect(await dlg.findByText('Budget: ₦4,000 (₦10 per block)')).toBeInTheDocument()
+  const before = siteContractsService.deliveryCost.mock.calls.length
+  fireEvent.change(dlg.getByLabelText('Loaders paid (₦)'), { target: { value: '4000' } })
+  expect(dlg.queryByLabelText(/Why wasn't/)).toBeNull()
+  fireEvent.click(dlg.getByRole('button', { name: 'Save loader pay' }))
+  await waitFor(() => expect(siteContractsService.updateLoadingPaid).toHaveBeenCalledWith('h', 4000))
+  await waitFor(() => expect(siteContractsService.deliveryCost.mock.calls.length).toBeGreaterThan(before))
+})
+it('shows loader pay versus budget in red or green and surfaces editing errors', async () => {
+  f.rows = [{ id: 'h', site_id: 'site', handover_date: '2026-11-01', block_type: '9 Inch Block', qty_handed_over: 400, loading_paid: 5000 },
+    { id: 'h2', site_id: 'site', handover_date: '2026-11-01', block_type: '9 Inch Block', qty_handed_over: 400, loading_paid: 4000 }]
+  siteContractsService.updateLoadingPaid.mockRejectedValueOnce(new Error('You cannot change this loader pay.'))
+  render(<Handovers userProfile={{ role: 'md' }} />)
+  expect(await screen.findByText('Loaders paid ₦5,000 (budget ₦4,000)')).toHaveStyle({ color: '#f06b6b' })
+  expect(screen.getByText('Loaders paid ₦4,000 (budget ₦4,000)')).toHaveStyle({ color: '#2dd4a0' })
+  fireEvent.click(screen.getAllByRole('button', { name: 'Edit loader pay' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'Save loader pay' }))
+  expect(await screen.findByText('You cannot change this loader pay.')).toBeInTheDocument()
 })

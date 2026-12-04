@@ -1,3 +1,5 @@
+import DeliveryCost, { DELIVERY_COST_ROLES, deliveryMonthStart } from './DeliveryCost'
+import { useSiteRead } from './useSiteRead'
 import { emptyTransport, TransportFields, TransportLabel, transportProblem, useTransportOptions } from './HandoverTransport'
 import { withAssignedSite } from '../AssignedSite'
 import { LateReasonField, useLateReason } from '../LateReasonField'
@@ -10,7 +12,7 @@ import { siteContractsService, lagosToday } from '../../services/siteContracts'
 import { hasRole } from '../../lib/roles'
 import { compressImage } from '../../utils/compressImage'
 import { handoverYardWarning } from '../../utils/handoverYard'
-import { theme, ui, Pill, fmtQty, fmtDate, countdown, daysFrom, ErrorBox, SkeletonRows, PhotoLink, ConfirmDialog, StackTable } from './siteUi'
+import { theme, ui, Pill, fmtQty, fmtNaira, fmtDate, countdown, daysFrom, ErrorBox, SkeletonRows, PhotoLink, ConfirmDialog, StackTable } from './siteUi'
 
 // Phase 7B-1 — blocks handed to the client and the client's verdict.
 // status, deemed_accept_due and rectify_due are computed by the DB trigger and
@@ -19,7 +21,7 @@ import { theme, ui, Pill, fmtQty, fmtDate, countdown, daysFrom, ErrorBox, Skelet
 
 export const HANDOVER_WRITE_ROLES = ['md', 'production_manager', 'assistant_production_manager', 'store_officer']
 
-const emptyForm = (siteId = '') => ({ siteId, date: lagosToday(), blockType: '', qty: '', clientRep: '', notes: '', photo: null, broken_loading: '0', broken_offloading: '0' })
+const emptyForm = (siteId = '') => ({ siteId, date: lagosToday(), blockType: '', qty: '', clientRep: '', notes: '', photo: null, broken_loading: '0', broken_offloading: '0', loading_paid: '', loadingPayInvalid: false })
 
 // Look up while typing so a repeated waybill stays visible without disabling Save.
 function useWaybillWarning(siteId, value, excludeId) {
@@ -120,6 +122,41 @@ function BreakageDialog({ row, onCancel, onSaved }) {
   </ConfirmDialog>
 }
 
+const loaderPayProblem = (value, invalid = false) => invalid || (String(value ?? '').trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0))
+  ? 'Enter what the loaders were paid, or leave it blank.' : null
+const loaderPayValue = value => String(value ?? '').trim() === '' ? null : Number(value)
+
+function LoaderPayField({ value, invalid, onChange, rate, qty, id }) {
+  const budget = rate == null ? null : Number(rate) * Number(qty || 0)
+  const problem = loaderPayProblem(value, invalid)
+  return <div style={ui.field}>
+    <label style={ui.label} htmlFor={id}>Loaders paid (₦)</label>
+    <input id={id} style={ui.input} type="number" min="0" step="any" inputMode="decimal" value={value} onChange={e => onChange(e.target.value, e.target.validity.badInput)} />
+    {budget != null && <div style={ui.hint}>Budget: {fmtNaira(budget)} ({fmtNaira(rate)} per block)</div>}
+    {problem && <div style={{ ...ui.hint, color: theme.red }}>{problem}</div>}
+  </div>
+}
+
+function LoaderPayDialog({ row, rate, onCancel, onSaved }) {
+  const [value, setValue] = useState(row.loading_paid == null ? '' : String(row.loading_paid))
+  const [invalid, setInvalid] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const problem = loaderPayProblem(value, invalid)
+  return <ConfirmDialog title="Edit loader pay" confirmLabel="Save loader pay" onCancel={onCancel} busy={busy} confirmDisabled={!!problem} onConfirm={async () => {
+    if (busy || problem) return
+    setBusy(true); setError(null)
+    try {
+      await siteContractsService.updateLoadingPaid(row.id, loaderPayValue(value))
+      await onSaved()
+    } catch (e) { setError(e) }
+    finally { setBusy(false) }
+  }}>
+    <LoaderPayField id="edit-loader-pay" value={value} invalid={invalid} onChange={(v, bad) => { setValue(v); setInvalid(bad) }} rate={rate} qty={row.qty_handed_over} />
+    <ErrorBox error={error} />
+  </ConfirmDialog>
+}
+
 function Handovers({ userProfile, assignedSiteId }) {
   const canWrite = hasRole(userProfile, ...HANDOVER_WRITE_ROLES)
   const isMD = userProfile?.role === 'md'
@@ -127,12 +164,28 @@ function Handovers({ userProfile, assignedSiteId }) {
   const { sites, error: sitesErr } = useSites()
   const clientSites = sites.filter(s => s.site_type === 'client_site')
   const [siteFilter, setSiteFilter] = useState('')
+  const [deliveryRevision, setDeliveryRevision] = useState(0)
+  const refreshDelivery = () => setDeliveryRevision(n => n + 1)
+  const canSeeDelivery = hasRole(userProfile, ...DELIVERY_COST_ROLES)
+  const [loaderPayTarget, setLoaderPayTarget] = useState(null)
   const [rows, setRows] = useState([])
   const [yard, setYard] = useState([])
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
   const [form, setForm] = useState(() => emptyForm(assignedSiteId || ''))
+  const deliverySiteId = assignedSiteId || siteFilter || form.siteId
+  const rateSites = [...new Set([form.siteId, ...rows.map(r => r.site_id)].filter(Boolean))].sort()
+  const rateKey = JSON.stringify(rateSites)
+  const yardsticks = useSiteRead(async () => {
+    if (!canSeeDelivery) return null
+    const results = await Promise.all(rateSites.map(async id => {
+      try { return [id, (await siteContractsService.deliveryCost(id, deliveryMonthStart(today), today))?.yardsticks?.by_block_type || []] }
+      catch (error) { if (error.code === '42501') return [id, []]; throw error }
+    }))
+    return Object.fromEntries(results)
+  }, [canSeeDelivery, rateKey, today, deliveryRevision])
+  const loadingRate = (siteId, blockType) => yardsticks.data?.[siteId]?.find(r => r.block_type === blockType)?.loading_rate_per_block
   const lateEntry = useLateReason(form.date)
   const cured = useCuredStock(form.siteId, form.blockType, form.date)
   const [earlyReason, setEarlyReason] = useState('')
@@ -188,7 +241,7 @@ function Handovers({ userProfile, assignedSiteId }) {
   const formYard = form.blockType ? yardFor(form.siteId, form.blockType) : null
   const overYard = formYard && Number(form.qty) > Number(formYard.in_yard)
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
-  const formProblem = !form.siteId ? 'Choose the site.' : !form.blockType ? 'Choose the block type.' : !(Number(form.qty) > 0) ? 'Enter the quantity handed over.' : !form.date ? 'Enter the date.' : breakageProblem(form) ? breakageProblem(form) : cured.loading ? 'Wait for the curing check.' : aboveCured && earlyReason.trim().length < 10 ? 'Give a reason for handing over early (at least 10 characters).' : !options.data ? 'Wait for transport options.' : transportProblem(transport, options.data, form.notes)
+  const formProblem = !form.siteId ? 'Choose the site.' : !form.blockType ? 'Choose the block type.' : !(Number(form.qty) > 0) ? 'Enter the quantity handed over.' : !form.date ? 'Enter the date.' : loaderPayProblem(form.loading_paid, form.loadingPayInvalid) ? loaderPayProblem(form.loading_paid, form.loadingPayInvalid) : breakageProblem(form) ? breakageProblem(form) : cured.loading ? 'Wait for the curing check.' : aboveCured && earlyReason.trim().length < 10 ? 'Give a reason for handing over early (at least 10 characters).' : !options.data ? 'Wait for transport options.' : transportProblem(transport, options.data, form.notes)
 
   const submit = (e) => {
     e.preventDefault()
@@ -222,12 +275,14 @@ function Handovers({ userProfile, assignedSiteId }) {
       }
       await siteContractsService.createHandover({
         ...lateEntry.payload,
+        loading_paid: loaderPayValue(form.loading_paid),
         early_reason: aboveCured ? earlyReason.trim() : null,
         ...transport, waybill_no: transport.waybill_no.trim().toUpperCase(), vehicle_id: transport.vehicle_id || null, vehicle_plate: transport.vehicle_id ? null : transport.vehicle_plate.trim(), driver_staff_id: transport.driver_staff_id || null, driver_name: transport.driver_staff_id ? null : transport.driver_name.trim(),
         site_id: form.siteId, handover_date: form.date, block_type: form.blockType,
         qty_handed_over: Math.round(Number(form.qty)), broken_loading: Number(form.broken_loading || 0), broken_offloading: Number(form.broken_offloading || 0), client_rep: form.clientRep.trim() || null,
         photo_path: photoPath, notes: form.notes.trim() || null,
       })
+      refreshDelivery()
       setOk(`Handover recorded: ${fmtQty(form.qty)} ${form.blockType}.${photoWarn}`)
       setTransport(emptyTransport())
       lateEntry.reset()
@@ -257,6 +312,7 @@ function Handovers({ userProfile, assignedSiteId }) {
     setDlgBusy(true); setDlgErr(null)
     try {
       await fn()
+      refreshDelivery()
       setVerdict(null); setRectify(null); setDelTarget(null)
       await load()
     } catch (e) {
@@ -276,6 +332,15 @@ function Handovers({ userProfile, assignedSiteId }) {
       </div>
       <ErrorBox error={sitesErr && `Could not load sites: ${sitesErr.message}`} />
 
+      <ErrorBox error={yardsticks.error} />
+      {canSeeDelivery && clientSites.length > 0 && <div style={ui.panel}>
+        <label style={ui.label} htmlFor="delivery-site">Delivery cost site</label>
+        {assignedSiteId ? <FixedSite id="delivery-site" siteId={assignedSiteId} sites={sites} style={ui.input} /> :
+          <select id="delivery-site" data-board-allow data-ico-allow style={ui.input} value={deliverySiteId} onChange={e => setSiteFilter(e.target.value)}>
+            {clientSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>}
+      </div>}
+      <DeliveryCost siteId={deliverySiteId} userProfile={userProfile} revision={deliveryRevision} />
       {/* Yard balance per block type */}
       <div style={ui.panel}>
         <div style={ui.section}>Site yard balance</div>
@@ -329,6 +394,7 @@ function Handovers({ userProfile, assignedSiteId }) {
               {formYard && <div style={ui.hint}>In yard: {fmtQty(formYard.in_yard)}</div>}
               {!cured.loading && !cured.data?.applies && overYard && <div style={{ ...ui.fieldError, color: theme.accent }}>More than the {fmtQty(formYard.in_yard)} recorded in the yard. Check batches and damages — you can still save.</div>}
             </div>
+            <LoaderPayField id="ho-loader-pay" value={form.loading_paid} invalid={form.loadingPayInvalid} onChange={(value, bad) => setForm(f => ({ ...f, loading_paid: value, loadingPayInvalid: bad }))} rate={loadingRate(form.siteId, form.blockType)} qty={form.qty} />
             <div style={ui.field}>
               <label style={ui.label} htmlFor="ho-rep">Client representative</label>
               <input id="ho-rep" style={ui.input} value={form.clientRep} onChange={set('clientRep')} />
@@ -369,6 +435,8 @@ function Handovers({ userProfile, assignedSiteId }) {
           <div>
             <StackTable headers={['Date', 'Site', 'Block type', 'Handed', 'Accepted', 'Rejected', 'Status', 'Clock', 'Rep / notes', 'Photo', '']} rightCols={[3, 4, 5]}>
                 {rows.map(r => {
+                  const rate = loadingRate(r.site_id, r.block_type)
+                  const loadingBudget = rate == null ? null : Number(rate) * Number(r.qty_handed_over)
                   const fullSupply = isFullSupply(r.site_id)
                   const openRejection = r.qty_rejected > 0 && !r.rectified_on
                   const rectOverdue = openRejection && daysFrom(today, r.rectify_due) < 0
@@ -382,6 +450,9 @@ function Handovers({ userProfile, assignedSiteId }) {
                       <td style={{ ...ui.td, ...ui.right, color: r.qty_rejected > 0 ? theme.red : theme.text }}>{fmtQty(r.qty_rejected)}</td>
                       <td style={ui.td}>
                         <Pill status={r.status} />
+                        {r.loading_paid != null ? <div style={{ ...ui.hint, color: loadingBudget == null ? theme.textMuted : Number(r.loading_paid) > loadingBudget ? theme.red : theme.green }}>
+                          Loaders paid {fmtNaira(r.loading_paid)}{loadingBudget != null && <> (budget {fmtNaira(loadingBudget)})</>}
+                        </div> : <div style={ui.hint}>Loader pay not recorded</div>}
                         {(r.broken_loading > 0 || r.broken_offloading > 0) && <div style={ui.hint}>Broken: {fmtQty(r.broken_loading || 0)} loading · {fmtQty(r.broken_offloading || 0)} offloading</div>}
                         {r.under_cure_qty > 0 && <div style={{ ...ui.hint, color: theme.accent }}>{fmtQty(r.under_cure_qty)} under 14 days — {r.early_reason || 'no reason given'}</div>}
                         {r.verdict_on && <div style={ui.hint}>verdict {fmtDate(r.verdict_on)}</div>}
@@ -403,6 +474,7 @@ function Handovers({ userProfile, assignedSiteId }) {
                       <td style={ui.td}><PhotoLink path={r.photo_path} /></td>
                       <td style={ui.td}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                          {canWrite && <button type="button" style={ui.btn()} onClick={() => setLoaderPayTarget(r)}>Edit loader pay</button>}
                           {canWrite && <button type="button" style={ui.btn()} onClick={() => setBreakageTarget(r)}>Edit breakage</button>}
                           {canWrite && r.status === 'pending' && (
                             <button type="button" style={ui.small()} onClick={() => { setDlgErr(null); setVerdict({ row: r, accepted: String(r.qty_handed_over), rejected: '0', reason: '', date: today }) }}>Verdict</button>
@@ -423,8 +495,14 @@ function Handovers({ userProfile, assignedSiteId }) {
         )}
       </div>
 
+      {loaderPayTarget && <LoaderPayDialog key={loaderPayTarget.id} row={loaderPayTarget} rate={loadingRate(loaderPayTarget.site_id, loaderPayTarget.block_type)} onCancel={() => setLoaderPayTarget(null)} onSaved={async () => {
+        setLoaderPayTarget(null)
+        refreshDelivery()
+        await load()
+      }} />}
       {breakageTarget && <BreakageDialog row={breakageTarget} onCancel={() => setBreakageTarget(null)} onSaved={async () => {
         setBreakageTarget(null)
+        refreshDelivery()
         await load()
         await cured.refresh()
       }} />}

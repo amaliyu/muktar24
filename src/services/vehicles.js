@@ -109,9 +109,16 @@ export const fuelLogService = {
   async getByVehicle(vehicleId) {
     const { data, error } = await supabase
       .from('vehicle_fuel_log')
-      .select('*')
+      .select('*, site:site_id(name)')
       .eq('vehicle_id', vehicleId)
       .order('date', { ascending: false })
+    if (error) throw error
+    return data || []
+  },
+
+  async clientSites() {
+    const { data, error } = await supabase.from('production_sites').select('id, name')
+      .eq('site_type', 'client_site').order('name')
     if (error) throw error
     return data || []
   },
