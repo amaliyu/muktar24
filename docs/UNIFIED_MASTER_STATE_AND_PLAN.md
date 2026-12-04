@@ -1571,7 +1571,6 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 
 ### Face check paused: the phone's engine computed wrong face patterns (23 Nov)
 - **Field:** two more different workers were refused as "matches Ransom Osang" (0.91, 0.92).
-- **Finding:** not the face model. The same two photos, computed correctly (Human 3.3.6 faceres, f32), are only 0.64 alike. Every correctly computed face pattern scores 0.11–0.23 against Ransom's phone-made pattern (strangers normally ~0.39). Correct patterns have 504–718 components ≥ 0.02 and a top value of 1.4–2.9 (102 captures, 17 faces); Ransom's has 322 and 4.5. The phone's WebGL engine (likely GPU precision / pixel upload on budget Android GPUs) produces wrong numbers that make everyone look alike. WebAssembly gives identical results to the reference (cosine ≥ 0.9988 on all 102); forced half-float WebGL in the emulator was also fine, so the fault is device-specific.
 - **Stronger models tried** (insightface mobilenet-emore / efficientnet-b0 / ghostnet, mobilefacenet from the Human repos): none better than faceres with Human's preprocessing; faceres stays.
 - **DB** (`20261123151532_face_engine_self_check_and_pause`, `20261123152044_face_pattern_plausibility_check`):
   - Model `human-faceres` retired → enrol/face check-in refused with "Face check is paused until the app updates… Use 'Check in without face'". Manual check-in unchanged. Ransom's pattern switched off (`active = false`, kept).
@@ -1695,6 +1694,18 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - Trigger `trg_zz_notification_email_alert` on `notifications`: every new action_required notification (not "Reminder:") for a staff user with a confirmed email goes into `email_alert_pending`.
   - Cron `email-alerts-every-5-min` runs `run_alert_emails()`: one email per person for what came in (waits 2 minutes after the last item so a burst goes together; up to 15 listed); items already read in the app are dropped; 22:00–06:00 Lagos they wait until 06:00.
   - Volume before go-live (14 days): about 20 action items a day in all (max 46), MD about 12 a day — within Resend's free 100 a day.
+
+### Delivery budget and cost (MD 2026-12-04)
+- MD asked for actual delivery cost against budget. The budget is the Addendum No. 2 BOQ (Bilaad, 12 Oct 2026); MD: the same for both sites. Delivery diesel 2,142 L for 121,869 gross 9" blocks = **7 L per 400-block load** (6": 766 L at 500 per load = 7 L), NGN 2,000/L; loading/offloading **NGN 10 per block**; driver **NGN 150,000 a month** — about NGN 47.50 per 9" block in all.
+- **DB** (`20261204010837_delivery_budget_and_cost`):
+  - `site_block_standards` + `blocks_per_load`, `delivery_diesel_l_per_load`, `loading_rate_per_block` (Kado and Life Camp: 400/500, 7 L, NGN 10); `production_sites` + `driver_monthly_budget` (150,000), `delivery_diesel_price_budget` (2,000).
+  - `vehicle_fuel_log.site_id` (truck diesel bought for a client site's deliveries); `block_handovers.loading_paid` (NGN actually paid to the loaders for that load, blank = not recorded).
+  - `site_delivery_cost(site, from, to)`: per day and in total — loads, blocks, budget diesel (L, NGN), loaders and driver (driver pro rata to the period) against recorded fuel and loader pay, litres per load, variances.
+  - Kado delivery diesel recorded (MD): Green 30 L on 24 Nov (NGN 57,900, WhatsApp request) for the 25 Nov and 3 Dec loads; Yellow 30 L on 1 Dec (NGN 56,700) for 3 Dec. Both filled in Dutse and driven to Kado; tanks not empty yet. The 25 Nov loads put on the Green truck (MD).
+- **Measuring diesel** (`20261204011946_delivery_diesel_fill_to_fill`): diesel bought is a cost, not usage. `site_delivery_fills` gives, per truck and fill, the loads done until that truck's next fill; a tank is "open" until the next fill, and a truck's first fill at a site (includes the drive from Dutse) is shown but kept out of the measured litres per load. `site_delivery_cost` adds `fills`, `open_tanks`, `measured_l_per_load`, and gives the naira diesel variance only when no tank is open.
+- **Positioning fills** (`20261204012802_delivery_diesel_positioning_fills`): `vehicle_fuel_log.positioning` marks a fill that includes the drive to or from the site (filled in Dutse, driven to Kado); it stays as cost but is kept out of the measured litres per load. MD: Yellow's 28 Nov 30 L (NGN 57,900) was also for Kado — recorded. All three Kado fills are positioning fills.
+- **4 Dec position:** 90 L bought (NGN 172,500) for 9 loads (Green 30 L / 6 loads; Yellow 60 L / 3 loads), budget 63 L (NGN 126,000) for those loads. Tanks still open and all fills include the drive from Dutse, so no measured litres per load yet — the next refills measure it. My first reading (60 L against the 6 loads of 3 Dec, "NGN 29,400 over") was wrong. Truck diesel is still requested on WhatsApp, not in the app. ICO follow-up `kado-delivery-costs-2026-12`.
+- b26: site on the truck fuel form, loaders paid on handovers, Delivery cost card on the Handovers page.
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
