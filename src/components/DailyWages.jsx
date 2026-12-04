@@ -1,5 +1,5 @@
 import { todayLagos, shiftDate } from '../utils/lagosDate'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Banknote } from 'lucide-react'
 import { hasRole } from '../lib/roles'
 import { supabase } from '../lib/supabase'
@@ -110,7 +110,13 @@ export function OutsidePaymentForm({ rows, onClose, onPaid }) {
     return () => { active = false }
   }, [rows[0].site_id])
   const bind = field => ({ value: form[field], onChange: e => setForm(f => ({ ...f, [field]: e.target.value })), 'data-ico-allow': true, style: { ...control, display: 'block', width: '100%' } })
-  const invalid = !String(form.amount).trim() || !Number.isFinite(Number(form.amount)) || Number(form.amount) !== total || !form.paidTo.trim() || form.reason.trim().length < 10 || !form.paidOn || form.paidOn < earliest || form.paidOn > todayLagos()
+  const missing = [
+    (!String(form.amount).trim() || !Number.isFinite(Number(form.amount)) || Number(form.amount) !== total) && 'the selected total',
+    (!form.paidOn || form.paidOn < earliest || form.paidOn > todayLagos()) && 'the date paid (from the first day chosen up to today)',
+    !form.paidTo.trim() && 'who received it',
+    form.reason.trim().length < 10 && 'why it was paid outside the app (at least 10 characters)',
+  ].filter(Boolean)
+  const invalid = missing.length > 0
   async function save(event) {
     event.preventDefault()
     if (invalid) return
@@ -141,6 +147,7 @@ export function OutsidePaymentForm({ rows, onClose, onPaid }) {
         {options.map(option => <option key={option.id} value={option.id}>{option.reference} · {new Date(option.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })} · {money(option.remaining)} left · {(option.purpose || '').slice(0, 40)}</option>)}
       </select></label>
       <div>Its cost is already in the accounts; the roster's own cost is removed so wages count once.</div>
+      {invalid && <div>To save, enter {missing.join('; ')}.</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button data-ico-allow style={control} type="submit" disabled={saving || invalid}>Save outside payment</button>
         <button data-ico-allow style={control} type="button" onClick={onClose} disabled={saving}>Cancel</button>
@@ -192,19 +199,18 @@ export function WagesToPay({ userProfile, onRoster, revision, onPaid }) {
   const [outsideIds, setOutsideIds] = useState([]), [outsideOpen, setOutsideOpen] = useState(false), [message, setMessage] = useState('')
   const outsideRows = rows.filter(row => outsideIds.includes(row.roster_id))
   const selectedSite = outsideRows[0]?.site_id
+  const formRef = useRef(null)
   useEffect(() => { setOutsideIds([]); setOutsideOpen(false) }, [revision, userProfile?.id])
+  useEffect(() => { if (outsideOpen) formRef.current?.scrollIntoView?.({ block: 'start' }) }, [outsideOpen])
   if (!rows.length && !error && !message) return null
   return <section aria-label="Wages to pay" style={panel}>
     <h2>Wages to pay</h2>
     {message && <p role="status">{message}</p>}
-    {outsideRows.length > 0 && <div style={panel}>
-      <p>Paid outside the app: {outsideRows.length} {outsideRows.length === 1 ? 'day' : 'days'}, {money(outsideRows.reduce((sum, row) => sum + Number(row.total), 0))}</p>
-      <button data-ico-allow style={control} onClick={() => setOutsideOpen(true)}>Record</button>{' '}
-      <button data-ico-allow style={control} onClick={() => { setOutsideIds([]); setOutsideOpen(false) }}>Clear</button>
-      {outsideOpen && <OutsidePaymentForm rows={outsideRows} onClose={() => setOutsideOpen(false)} onPaid={count => {
+    {outsideOpen && outsideRows.length > 0 && <div ref={formRef}>
+      <OutsidePaymentForm rows={outsideRows} onClose={() => setOutsideOpen(false)} onPaid={count => {
         setMessage(`Recorded ${count} ${count === 1 ? 'day' : 'days'} as paid outside the app`)
-        setOutsideIds([]); setOutsideOpen(false); onPaid()
-      }} />}
+        setOutsideIds([]); setOutsideOpen(false); onPaid?.()
+      }} />
     </div>}
     {error && <div role="alert">{error}</div>}
     {rows.map(row => {
@@ -215,7 +221,7 @@ export function WagesToPay({ userProfile, onRoster, revision, onPaid }) {
         <p>{row.workers} workers · {money(row.total)} · MD approval: {row.md_status || 'pending'}</p>
         <RosterCoverage md={hasRole(userProfile, 'md')} rosterId={row.roster_id} site={row.site_id} date={row.roster_date} workers={row.workers} revision={revision} />
         <p style={{ color: row.days_waiting > 1 ? '#f06b6b' : undefined }}>{row.days_waiting} days waiting</p>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}><input data-ico-allow type="checkbox" checked={outsideIds.includes(row.roster_id)} disabled={!!blocked} onChange={e => setOutsideIds(ids => e.target.checked ? [...ids, row.roster_id] : ids.filter(id => id !== row.roster_id))} />Paid outside the app</label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44 }}><input data-ico-allow type="checkbox" style={{ width: 22, height: 22, flexShrink: 0 }} checked={outsideIds.includes(row.roster_id)} disabled={!!blocked} onChange={e => setOutsideIds(ids => e.target.checked ? [...ids, row.roster_id] : ids.filter(id => id !== row.roster_id))} />Paid outside the app</label>
         {blocked && <p>{blocked}</p>}
         {hasRole(userProfile, 'md', 'accountant') && <button style={control} disabled={waiting} onClick={() => setSelected(row.roster_id)}>{waiting ? 'Waiting for MD approval' : 'Record payment'}</button>}
         {selected === row.roster_id && !waiting && <PaymentForm row={row} onClose={() => setSelected(null)} onPaid={() => {
@@ -224,5 +230,13 @@ export function WagesToPay({ userProfile, onRoster, revision, onPaid }) {
         }} />}
       </div>
     })}
+    {/* Stays on screen while scrolling the list, so days can be ticked far down and recorded from there. */}
+    {outsideRows.length > 0 && !outsideOpen && <div style={{ ...panel, position: 'sticky', bottom: 0, zIndex: 5, marginBottom: 0, background: '#1a1d27', boxShadow: '0 -4px 12px rgba(0,0,0,0.4)' }}>
+      <p style={{ marginTop: 0 }}>Paid outside the app: {outsideRows.length} {outsideRows.length === 1 ? 'day' : 'days'}, {money(outsideRows.reduce((sum, row) => sum + Number(row.total), 0))}</p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button data-ico-allow style={control} onClick={() => setOutsideOpen(true)}>Record</button>
+        <button data-ico-allow style={control} onClick={() => { setOutsideIds([]); setOutsideOpen(false) }}>Clear</button>
+      </div>
+    </div>}
   </section>
 }

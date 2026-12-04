@@ -436,6 +436,7 @@ function DailyRosters({ pool, roles, userProfile, assignedSiteId, rosterTarget, 
   const handleAction = async (roster, action, comment = '') => {
     if (action === 'undo_outside') {
       await dailyWagesService.undoOutside(roster.id, comment)
+      setAlert({ msg: 'Payment record undone. The roster is back in Wages to pay.', type: 'success' })
       await loadRosters(); onChange?.()
       return
     }

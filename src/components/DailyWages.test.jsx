@@ -232,6 +232,18 @@ it.each(['md', 'ico'])('shows outside payment details and limits undo to MD (%s)
   await userEvent.type(screen.getByLabelText('Reason for undoing payment'), 'Recorded against wrong day')
   await userEvent.click(confirm)
   await waitFor(() => expect(db.calls).toContainEqual({ rpc: 'undo_wages_paid_outside', args: { p_roster_id: 'r', p_reason: 'Recorded against wrong day' } }))
+  expect(await screen.findByText(/Payment record undone/)).toBeInTheDocument()
+})
+
+it('says what is missing while the outside payment cannot be saved', async () => {
+  render(<WagesToPay userProfile={{ role: 'md' }} />)
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Paid outside the app' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Record', exact: true }))
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).getByText(/To save, enter .*the date paid.*why it was paid outside the app/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Record', exact: true })).toBeNull()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Record', exact: true })).toBeInTheDocument()
 })
 
 it('does not show the wage dashboard card to ICO', async () => {
