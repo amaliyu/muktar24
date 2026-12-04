@@ -166,3 +166,12 @@ it('calls delivery cost with the requested period and updates only loading_paid'
   state.resolve = () => ({ data: null, error: { message: 'Choose a valid period.' } })
   await expect(siteContractsService.deliveryCost('s', '', '')).rejects.toMatchObject({ message: 'Choose a valid period.' })
 })
+
+it('calls the site cost summary with exact site and period arguments and surfaces errors', async () => {
+  state.mock.calls.length = 0
+  state.resolve = () => ({ data: { site_id: 's' }, error: null })
+  await expect(siteContractsService.costSummary('s', '2026-12-01', '2026-12-04')).resolves.toMatchObject({ site_id: 's' })
+  expect(state.mock.calls[0]).toEqual({ rpc: 'site_cost_summary', args: { p_site_id: 's', p_from: '2026-12-01', p_to: '2026-12-04' } })
+  state.resolve = () => ({ data: null, error: { message: 'Choose a valid period.' } })
+  await expect(siteContractsService.costSummary('s', '', '')).rejects.toMatchObject({ message: 'Choose a valid period.' })
+})

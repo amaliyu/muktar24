@@ -1,3 +1,5 @@
+import SiteCosts from './components/site/SiteCosts'
+import { OwnAccountFields, OwnAccountNotice, ownAccountMessage } from './components/site/OwnAccount'
 import PaidFrom, { FundPill } from './components/site/PaidFrom'
 import GeneratorDay from './components/site/GeneratorDay'
 import DeviceClockBanner from './components/DeviceClockBanner'
@@ -192,18 +194,18 @@ const APP_ROLES = [
 // Pages each role is allowed to access. 'all' = unrestricted.
 export const ROLE_PAGES = {
   md:                 'all',
-  ico:                ['dashboard','site_attendance','stock_counts','payroll_approvals','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','waybills','vehicles','labour','truck_loading','pending_register','daily_schedule','customers','orders','lpo_approvals','schedule_approvals','reports','kpi_dashboard','accounting','suppliers','products','my_profile','advances','leave','payment_requests','requisitions','production_exceptions','site_scorecard','messages'],
-  accountant:         ['dashboard','stock_counts','payroll_approvals','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','asset_register','site_contracts','material_receiving','handovers','customers','orders','reports','kpi_dashboard','accounting','suppliers','products','my_profile','data_import','labour','waybills','advances','leave','payment_requests','truck_loading','trading_margin','requisitions','production_exceptions','site_scorecard','messages'],
-  board_member:       ['dashboard','stock_counts','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','production','inventory','batches','maintenance','asset_register','site_contracts','handovers','waybills','vehicles','labour','pending_register','daily_schedule','customers','orders','lpo_approvals','schedule_approvals','reports','kpi_dashboard','accounting','suppliers','products','my_profile','trading_margin','requisitions','production_exceptions','site_scorecard','messages'],
+  ico:                ['dashboard','site_attendance','stock_counts','payroll_approvals','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','waybills','vehicles','labour','truck_loading','pending_register','daily_schedule','customers','orders','lpo_approvals','schedule_approvals','reports','kpi_dashboard','accounting','suppliers','products','my_profile','advances','leave','payment_requests','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
+  accountant:         ['dashboard','stock_counts','payroll_approvals','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','asset_register','site_contracts','material_receiving','handovers','customers','orders','reports','kpi_dashboard','accounting','suppliers','products','my_profile','data_import','labour','waybills','advances','leave','payment_requests','truck_loading','trading_margin','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
+  board_member:       ['dashboard','stock_counts','investor_register','capital','terms','monthly_close','spv_ledger','reserve_budget','production','inventory','batches','maintenance','asset_register','site_contracts','handovers','waybills','vehicles','labour','pending_register','daily_schedule','customers','orders','lpo_approvals','schedule_approvals','reports','kpi_dashboard','accounting','suppliers','products','my_profile','trading_margin','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
   bdm:                ['dashboard','customers','orders','pending_register','daily_schedule','lpo_approvals','reports','kpi_dashboard','my_profile','payment_requests','trading_margin','messages'],
   store_officer:      ['dashboard','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','waybills','pending_register','daily_schedule','products','reports','my_profile','messages'],
-  logistics_manager:  ['dashboard','site_attendance','stock_counts','asset_register','site_contracts','handovers','waybills','vehicles','labour','truck_loading','maintenance','pending_register','daily_schedule','customers','my_profile','payment_requests','requisitions','production_exceptions','site_scorecard','messages'],
+  logistics_manager:  ['dashboard','site_attendance','stock_counts','asset_register','site_contracts','handovers','waybills','vehicles','labour','truck_loading','maintenance','pending_register','daily_schedule','customers','my_profile','payment_requests','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
   marketer:           ['dashboard','customers','orders','products','my_profile','messages'],
   driver:             ['dashboard','waybills','my_profile','messages'],
   hr_officer:         ['dashboard','site_attendance','site_contracts','staff','reports','labour','my_profile','advances','leave','disciplinary','attendance_kiosk','attendance_flags','payment_requests','messages'],
   kiosk_device:       ['attendance_kiosk'],
-  production_manager:           ['dashboard','site_attendance','stock_counts','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','reports','products','labour','truck_loading','my_profile','attendance_flags','payment_requests','requisitions','production_exceptions','site_scorecard','messages'],
-  assistant_production_manager: ['dashboard','site_attendance','stock_counts','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','reports','products','labour','truck_loading','my_profile','attendance_flags','payment_requests','requisitions','production_exceptions','site_scorecard','messages'],
+  production_manager:           ['dashboard','site_attendance','stock_counts','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','reports','products','labour','truck_loading','my_profile','attendance_flags','payment_requests','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
+  assistant_production_manager: ['dashboard','site_attendance','stock_counts','production','inventory','batches','maintenance','asset_register','site_contracts','material_receiving','handovers','reports','products','labour','truck_loading','my_profile','attendance_flags','payment_requests','requisitions','production_exceptions','site_scorecard','site_costs','messages'],
   // legacy roles — kept for any existing users
   operations:         ['dashboard','production','inventory','batches','waybills','vehicles','pending_register','daily_schedule','lpo_approvals','my_profile'],
   sales:              ['dashboard','customers','orders','my_profile'],
@@ -221,8 +223,8 @@ export const ROLE_PAGES = {
 // (accounting, reports, kpi_dashboard, daily_schedule) are NOT listed here —
 // those buttons carry per-element data-ico-allow / data-board-allow instead,
 // so write actions stay hidden.
-const ICO_EXEMPT_PAGES   = ['stock_counts', 'site_scorecard', 'production_exceptions', 'requisitions', 'late_entries', 'dashboard', 'payroll_approvals', 'labour', 'truck_loading', 'schedule_approvals', 'advances', 'leave', 'my_hr', 'payment_requests', 'maintenance'];
-const BOARD_EXEMPT_PAGES = ['site_scorecard', 'production_exceptions', 'requisitions', 'dashboard', 'my_profile', 'my_hr', 'maintenance'];
+const ICO_EXEMPT_PAGES   = ['stock_counts', 'site_scorecard','site_costs', 'production_exceptions', 'requisitions', 'late_entries', 'dashboard', 'payroll_approvals', 'labour', 'truck_loading', 'schedule_approvals', 'advances', 'leave', 'my_hr', 'payment_requests', 'maintenance'];
+const BOARD_EXEMPT_PAGES = ['site_scorecard','site_costs', 'production_exceptions', 'requisitions', 'dashboard', 'my_profile', 'my_hr', 'maintenance'];
 
 // ── UI HELPERS ───────────────────────────────────────────────
 const Spinner = () => (
@@ -410,6 +412,7 @@ const NAV_ICONS = {
   site_attendance: ScanFace,
   production_exceptions: AlertTriangle,
   site_scorecard: Gauge,
+  site_costs: Gauge,
   inventory: Package,
   stock_counts: ClipboardCheck,
   batches: Layers,
@@ -8110,7 +8113,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
 
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
-  const [form, setForm] = useState({ amount: '', purpose: '', expense_category_id: '', disbursement_method: 'bank_transfer', order_item_id: '', _order_id: '', category_other_note: '', payeeMode: defaultPayeeMode, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false });
+  const [form, setForm] = useState({ amount: '', purpose: '', expense_category_id: '', disbursement_method: 'bank_transfer', order_item_id: '', _order_id: '', category_other_note: '', payeeMode: defaultPayeeMode, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false, paid_to_requester: false, own_account_reason: '' });
   const [saving, setSaving] = useState(false);
   const [activeSuppliers, setActiveSuppliers] = useState([]);
   const [pendingVendors, setPendingVendors] = useState([]);
@@ -8144,6 +8147,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
   const [allUsers, setAllUsers] = useState([]);
   const [showQueried, setShowQueried] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [ownDueFilter, setOwnDueFilter] = useState(false);
   const [prSiteFilter, setPrSiteFilter] = useState('');
   const { sites: prSites } = useSites();
   const [fundContracts, setFundContracts] = useState([]);
@@ -8229,7 +8233,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
     return acc;
   }, {});
 
-  const emptyForm = { site_id: assignedSiteId || DUTSE_SITE_ID, amount: '', purpose: '', expense_category_id: '', disbursement_method: 'bank_transfer', order_item_id: '', _order_id: '', category_other_note: '', payeeMode: defaultPayeeMode, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false };
+  const emptyForm = { site_id: assignedSiteId || DUTSE_SITE_ID, amount: '', purpose: '', expense_category_id: '', disbursement_method: 'bank_transfer', order_item_id: '', _order_id: '', category_other_note: '', payeeMode: defaultPayeeMode, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false, paid_to_requester: false, own_account_reason: '' };
 
   const openEdit = async (req) => {
     const payeeMode = canReadSuppliers && req.supplier_id ? 'existing' : 'new';
@@ -8255,13 +8259,19 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
       payee_bank_name: req.payee_bank_name || '',
       payee_account_number: req.payee_account_number || '',
       payee_account_name: req.payee_account_name || '',
-      saveAsVendor: false,
+      saveAsVendor: false, paid_to_requester: !!req.paid_to_requester, own_account_reason: req.own_account_reason || '',
     });
     setEditTarget(req);
     setShowForm(true);
   };
 
+  const ownAccountInvalid = form.paid_to_requester && (form.own_account_reason || '').trim().length < 10;
+  const requesterName = editTarget
+    ? editTarget.requester?.full_name || allUsers.find(u => u.id === editTarget.requested_by)?.full_name || (editTarget.requested_by === userId ? userProfile?.full_name : '')
+    : userProfile?.full_name;
+  const chosenVendor = activeSuppliers.find(s => s.id === form.supplier_id);
   const handleCreate = async () => {
+    if (ownAccountInvalid) return setAlert({ type: 'error', msg: ownAccountMessage });
     if (!form.amount || !form.purpose)
       return setAlert({ type: 'error', msg: 'Amount and purpose are required.' });
     if (othersCategoryId && form.expense_category_id === othersCategoryId && !form.category_other_note.trim())
@@ -8297,6 +8307,8 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
         payee_account_number: usePayeeFields ? (form.payee_account_number.trim() || null) : null,
         payee_account_name: usePayeeFields ? (form.payee_account_name.trim() || null) : null,
         order_item_id: form.order_item_id || null,
+        paid_to_requester: !!form.paid_to_requester,
+        own_account_reason: form.paid_to_requester ? form.own_account_reason.trim() : null,
       };
       if (editTarget) {
         await paymentRequestsService.update(editTarget.id, fields);
@@ -8484,7 +8496,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
   const queriedRequests = requests.filter(r => r.status === 'queried' && (canProcess || r.requested_by === userId));
   const baseQueue = showQueried ? queriedRequests : (showHistory ? requests : actionQueue);
   // Status filter takes precedence over the Action Queue / All / Queried toggle when active
-  const statusQueue = statusFilter !== 'all' ? requests.filter(r => r.status === statusFilter) : baseQueue;
+  const statusQueue = ownDueFilter ? requests.filter(r => r.paid_to_requester && r.status === 'disbursed' && r.evidence_due_on) : statusFilter !== 'all' ? requests.filter(r => r.status === statusFilter) : baseQueue;
   const queue = prSiteFilter ? statusQueue.filter(r => r.site_id === prSiteFilter) : statusQueue;
 
   const ALL_STATUSES = ['draft', 'ico_approved', 'md_approved', 'funded', 'disbursed', 'closed', 'queried'];
@@ -8654,7 +8666,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
                 {(canReadSuppliers ? ['existing', 'new'] : ['new']).map(m => (
                   <button key={m} type="button"
                     style={{ ...styles.btn(form.payeeMode === m ? 'primary' : 'secondary'), padding: '5px 12px', fontSize: '12px' }}
-                    onClick={() => setForm(f => ({ ...f, payeeMode: m, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false }))}>
+                    onClick={() => setForm(f => ({ ...f, payeeMode: m, supplier_id: '', payee_name: '', payee_bank_name: '', payee_account_number: '', payee_account_name: '', saveAsVendor: false, paid_to_requester: false, own_account_reason: '' }))}>
                     {m === 'existing' ? 'Existing Vendor' : 'New Payee'}
                   </button>
                 ))}
@@ -8705,7 +8717,10 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
               </div>
             )}
           </div>
-          <button style={{ ...styles.btn('primary'), marginTop: '12px' }} onClick={handleCreate} disabled={saving}>
+          <OwnAccountFields form={form} onChange={patch => setForm(f => ({ ...f, ...patch }))} requester={requesterName}
+            payeeName={form.payeeMode === 'existing' ? chosenVendor?.company_name : form.payee_name}
+            accountName={form.payeeMode === 'existing' ? chosenVendor?.bank_account_name : form.payee_account_name} />
+          <button style={{ ...styles.btn('primary'), marginTop: '12px' }} onClick={handleCreate} disabled={saving || ownAccountInvalid}>
             {saving ? (editTarget ? 'Saving…' : 'Submitting…') : (editTarget ? 'Save Changes' : 'Submit Request')}
           </button>
         </div>
@@ -8962,6 +8977,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
                 <PaidFrom request={req} site={prSites.find(s => s.id === req.site_id)} client={fundClient(req.site_id)} userProfile={userProfile} onChanged={fund => {
                   setDetailReq(current => ({ ...current, client_fund: fund })); setRequests(rows => rows.map(r => r.id === req.id ? { ...r, client_fund: fund } : r));
                 }} />
+                <OwnAccountNotice request={req} />
                 <DL label="Purpose" value={req.purpose} />
                 <DL label="Category" value={req.expense_category_id ? catMap[req.expense_category_id] : null} />
                 {req.category_other_note && <DL label="Category note" value={req.category_other_note} />}
@@ -9072,10 +9088,11 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
 
       <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '11px', fontWeight: '700', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.06em', marginRight: '4px' }}>Filter:</span>
+        {(isICO || isMD) && <button type="button" style={{ ...styles.btn(ownDueFilter ? 'primary' : 'secondary'), minHeight: 44 }} aria-pressed={ownDueFilter} onClick={() => setOwnDueFilter(v => !v)}>Own account — receipts due</button>}
         {['all', ...ALL_STATUSES].map(s => (
           <button key={s}
             style={{ ...styles.btn(statusFilter === s ? 'primary' : 'secondary'), padding: '5px 11px', fontSize: '11px', fontWeight: '600' }}
-            onClick={() => setStatusFilter(s)}>
+            onClick={() => { setStatusFilter(s); setOwnDueFilter(false); }}>
             {s === 'all' ? 'All' : s.replace(/_/g, ' ')}
             {s !== 'all' && requests.filter(r => r.status === s).length > 0 && (
               <span style={{ marginLeft: '5px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '0 5px', fontSize: '10px' }}>
@@ -9112,7 +9129,7 @@ function PaymentRequests({ userProfile, assignedSiteId, initialRequest }) {
                       <td style={styles.td}><strong style={{ fontFamily: 'monospace', fontSize: '12px' }}>{req.reference}</strong></td>
                       <td style={styles.td}>{siteName(req.site_id, prSites)}<FundPill request={req} client={fundClient(req.site_id)} /></td>
                       <td style={styles.td}><strong style={{ color: theme.accent }}>{naira(req.amount)}</strong></td>
-                      <td style={styles.td}>{req.purpose || '—'}</td>
+                      <td style={styles.td}>{req.purpose || '—'}<OwnAccountNotice request={req} /></td>
                       <td style={styles.td}>{req.expense_category_id ? (catMap[req.expense_category_id] || '—') : <span style={{ color: theme.textMuted }}>—</span>}</td>
                       <td style={styles.td}>{req.disbursement_method === 'bank_transfer' ? 'Bank Transfer' : 'Cash'}</td>
                       <td style={styles.td}>{req.supplier?.company_name || req.payee_name || <span style={{ color: theme.textMuted }}>—</span>}</td>
@@ -10956,6 +10973,7 @@ const navItems = [
     { id: "material_receiving", label: "Material Receiving", icon: "material_receiving" },
     { id: "requisitions", label: "Material Requisitions", icon: "requisitions" },
     { id: "site_scorecard", label: "Daily Scorecard", icon: "site_scorecard" },
+    { id: "site_costs", label: "Cost against budget", icon: "site_costs" },
     { id: "production_exceptions", label: "Budget Warnings", icon: "production_exceptions" },
     { id: "handovers", label: "Handovers", icon: "handovers" },
   ]},
@@ -11692,6 +11710,7 @@ export default function App() {
     asset_register: <AssetRegister userProfile={userProfile} />,
     material_receiving: <MaterialReceiving key={receivingSite || "default"} userProfile={userProfile} initialSiteId={receivingSite}
       onNavigate={canSee("requisitions") ? (_page, siteId) => openRequisitions(siteId) : undefined} />,
+    site_costs: <SiteCosts userProfile={userProfile} />,
     site_scorecard: <SiteScorecard userProfile={userProfile} initial={initialScorecard} onProduction={openProduction} onOpenBudgetWarnings={openBudgetWarnings} />,
     site_attendance: <SiteAttendance key={attendanceSite || 'default'} initialSiteId={attendanceSite} userProfile={userProfile} />,
     production_exceptions: <BudgetWarnings key={initialWarning?.navigationKey || 'default'} userProfile={userProfile} initial={initialWarning} onCorrect={({ siteId, date }) => openProduction(siteId, date)} />,

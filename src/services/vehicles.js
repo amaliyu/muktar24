@@ -67,7 +67,7 @@ export const maintenanceService = {
   async getByVehicle(vehicleId) {
     const { data, error } = await supabase
       .from('vehicle_maintenance')
-      .select('*')
+      .select('*, site:site_id(name)')
       .eq('vehicle_id', vehicleId)
       .order('maintenance_date', { ascending: false })
     if (error) throw error

@@ -6,7 +6,7 @@ import { DUTSE_SITE_ID } from './services/sites'
 
 const f = vi.hoisted(() => ({
   site: 'kado', create: vi.fn(), vendors: vi.fn(), calls: [], others: [], statuses: ['draft'],
-  list: async () => f.statuses.map((status, index) => ({ id: status + '-' + index, requested_by: f.others.includes(index) ? 'other' : 'manager', requester: { full_name: f.others.includes(index) ? 'Other Requester' : 'Test Worker' }, reference: 'PR-0' + (index + 1), status, amount: 200, purpose: status, created_at: '2026-11-19', site_id: 'kado' })),
+  list: async () => f.statuses.map((status, index) => ({ id: status + '-' + index, requested_by: f.others.includes(index) ? 'other' : 'manager', requester: { full_name: f.others.includes(index) ? 'Other Requester' : 'Test Worker' }, reference: 'PR-0' + (index + 1), status, amount: 200, purpose: status, created_at: '2026-11-19', site_id: 'kado', ...(f.rowOverrides?.[index] || {}) })),
 }))
 vi.mock('./components/NotificationBell', () => ({ default: ({ onNavigate }) =>
   <button onClick={() => onNavigate('payment_requests', 'draft-0')}>Follow payment link</button>,
@@ -34,13 +34,14 @@ beforeEach(() => {
   f.calls.length = 0
   f.statuses = ['draft']
   f.others = []
+  f.rowOverrides = {}
   f.create.mockResolvedValue({ reference: 'PR-02' })
   f.vendors.mockResolvedValue([{ id: 'supplier', company_name: 'Test Vendor' }])
 })
 afterEach(cleanup)
 
 const openPage = (role, effectiveRoles) => render(<AssignedSiteProvider>
-  <PaymentRequestsPage userProfile={{ id: 'manager', role, effectiveRoles }} />
+  <PaymentRequestsPage userProfile={{ id: 'manager', role, effectiveRoles, full_name: 'Test Worker' }} />
 </AssignedSiteProvider>)
 const newRequest = async () => {
   fireEvent.click(await screen.findByRole('button', { name: /New Request/ }))
@@ -195,4 +196,63 @@ it('falls back to the default page when a notification links to a restricted pay
   expect(await within(screen.getByRole('main')).findByText('Messages', { exact: true })).toBeInTheDocument()
   expect(within(screen.getByRole('main')).queryByText('Payment Requests', { exact: true })).not.toBeInTheDocument()
   expect(f.calls.some(call => call.table === 'payment_requests')).toBe(false)
+})
+
+it('requires a reason for an own-account payment and includes the flags in its payload', async () => {
+  openPage('assistant_production_manager')
+  const form = within(await newRequest())
+  change(form.getByPlaceholderText('0'), '1000')
+  change(form.getByPlaceholderText(/Brief description/), 'Pay loading team')
+  change(form.getByPlaceholderText('Person or business name'), 'Loader team')
+  fireEvent.click(form.getByRole('checkbox', { name: 'Paid into my own account (no vendor or labourer account)' }))
+  const submit = form.getByRole('button', { name: 'Submit Request' })
+  expect(submit).toBeDisabled()
+  expect(form.getByText(/Say why this is paid into your own account/)).toBeInTheDocument()
+  change(form.getByLabelText('Why your own account?'), 'short')
+  expect(submit).toBeDisabled()
+  change(form.getByLabelText('Why your own account?'), '  The labourers have no bank account  ')
+  fireEvent.click(submit)
+  await waitFor(() => expect(f.create).toHaveBeenCalledWith(expect.objectContaining({ paid_to_requester: true, own_account_reason: 'The labourers have no bank account' })))
+})
+it('auto-ticks matching payee/account names and lets the requester untick it', async () => {
+  openPage('assistant_production_manager')
+  const form = within(await newRequest())
+  change(form.getByPlaceholderText('Person or business name'), '  TEST   Worker  ')
+  const own = form.getByRole('checkbox', { name: 'Paid into my own account (no vendor or labourer account)' })
+  await waitFor(() => expect(own).toBeChecked())
+  expect(form.getByText('This looks like your own account.')).toBeInTheDocument()
+  fireEvent.click(own)
+  expect(own).not.toBeChecked()
+  change(form.getByPlaceholderText('0'), '1000')
+  change(form.getByPlaceholderText(/Brief description/), 'Reimbursement')
+  fireEvent.click(form.getByRole('button', { name: 'Submit Request' }))
+  await waitFor(() => expect(f.create).toHaveBeenCalledWith(expect.objectContaining({ paid_to_requester: false, own_account_reason: null })))
+})
+it('shows overdue receipts and the ICO own-account filter includes disbursed requests', async () => {
+  f.site = null
+  f.statuses = ['draft', 'disbursed']
+  f.rowOverrides = { 1: { paid_to_requester: true, own_account_reason: 'Loader has no account', evidence_due_on: '2020-01-01' } }
+  openPage('ico')
+  fireEvent.click(await screen.findByRole('button', { name: 'Own account — receipts due' }))
+  expect(await screen.findByText('Own account', { exact: true })).toBeInTheDocument()
+  expect(screen.getByText('Loader has no account')).toBeInTheDocument()
+  expect(screen.getByText(/Receipts overdue since/)).toHaveStyle({ color: '#f06b6b' })
+  expect(screen.queryByText('PR-01')).toBeNull()
+})
+it('gives Cost against budget the same role access as the daily scorecard', () => {
+  for (const pages of Object.values(ROLE_PAGES)) {
+    if (Array.isArray(pages)) expect(pages.includes('site_costs')).toBe(pages.includes('site_scorecard'))
+  }
+})
+it('prefills own-account fields on edit and clears the saved reason when unticked', async () => {
+  f.rowOverrides = { 0: { paid_to_requester: true, own_account_reason: 'Existing reason for payment', payee_name: 'Fuel vendor' } }
+  openPage('assistant_production_manager')
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit', exact: true }))
+  const form = within((await screen.findByText(/Edit Request — PR-01/)).parentElement)
+  const own = form.getByRole('checkbox', { name: 'Paid into my own account (no vendor or labourer account)' })
+  expect(own).toBeChecked()
+  expect(form.getByLabelText('Why your own account?')).toHaveValue('Existing reason for payment')
+  fireEvent.click(own)
+  fireEvent.click(form.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(f.calls.find(c => c.table === 'payment_requests' && c.ops.some(o => o[0] === 'update'))?.ops.find(o => o[0] === 'update')[1]).toMatchObject({ paid_to_requester: false, own_account_reason: null }))
 })

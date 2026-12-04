@@ -158,7 +158,7 @@ const VehicleForm = ({ vehicle, staff, onSave, onCancel }) => {
 }
 
 // ── MAINTENANCE TAB ───────────────────────────────────────────────
-const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
+const MaintenanceTabBody = ({ vehicleId, vehicleNumber, vehicleName }) => {
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -167,8 +167,9 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
   const [alert, setAlert] = useState(null)
   const [confirmDel, setConfirmDel] = useState(null)
   const [suppliers, setSuppliers] = useState([])
+  const sites = useSiteRead(() => fuelLogService.clientSites(), [])
   const today = todayStr()
-  const emptyForm = { maintenance_date: today, maintenance_type: 'Routine', description: '', cost: '', supplierId: '', vendor_name: '', vendor_phone: '', downtime_days: '', next_maintenance_date: '', recorded_by: '', notes: '' }
+  const emptyForm = { maintenance_date: today, maintenance_type: 'Routine', description: '', cost: '', supplierId: '', vendor_name: '', vendor_phone: '', downtime_days: '', next_maintenance_date: '', recorded_by: '', notes: '', site_id: '' }
   const [form, setForm] = useState(emptyForm)
   const [uploading, setUploading] = useState(false)
   const [receiptUrl, setReceiptUrl] = useState('')
@@ -194,7 +195,7 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
   const openCreate = () => { setEditTarget(null); setForm(emptyForm); setReceiptUrl(''); setReceiptSignedUrl(''); setShowForm(true) }
   const openEdit = (r) => {
     setEditTarget(r)
-    setForm({ maintenance_date: r.maintenance_date, maintenance_type: r.maintenance_type, description: r.description || '', cost: String(r.cost || ''), supplierId: r.supplier_id || '', vendor_name: r.vendor_name || '', vendor_phone: r.vendor_phone || '', downtime_days: String(r.downtime_days || ''), next_maintenance_date: r.next_maintenance_date || '', recorded_by: r.recorded_by || '', notes: r.notes || '' })
+    setForm({ maintenance_date: r.maintenance_date, maintenance_type: r.maintenance_type, description: r.description || '', cost: String(r.cost || ''), supplierId: r.supplier_id || '', vendor_name: r.vendor_name || '', vendor_phone: r.vendor_phone || '', downtime_days: String(r.downtime_days || ''), next_maintenance_date: r.next_maintenance_date || '', recorded_by: r.recorded_by || '', notes: r.notes || '', site_id: r.site_id || '' })
     setReceiptUrl(r.receipt_url || '')
     setReceiptSignedUrl(r.receipt_url ? (recUrls[r.id] || '') : '')
     if (r.receipt_url && !recUrls[r.id]) maintenanceService.getSignedUrl(r.receipt_url).then(u => setReceiptSignedUrl(u || '')).catch(() => {}) // preview link only; the receipt itself is kept
@@ -216,7 +217,7 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
       const supplierObj = form.supplierId ? suppliers.find(s => s.id === form.supplierId) : null
       const vendorName = supplierObj?.company_name || form.vendor_name || null
       const { supplierId: _sid, ...formRest } = form
-      const payload = { ...formRest, vehicle_id: vehicleId, supplier_id: form.supplierId || null, vendor_name: vendorName, cost, downtime_days: Number(form.downtime_days) || 0, receipt_url: receiptUrl || null, next_maintenance_date: form.next_maintenance_date || null }
+      const payload = { ...formRest, site_id: form.site_id || null, vehicle_id: vehicleId, supplier_id: form.supplierId || null, vendor_name: vendorName, cost, downtime_days: Number(form.downtime_days) || 0, receipt_url: receiptUrl || null, next_maintenance_date: form.next_maintenance_date || null }
       const expDesc = `${vehicleNumber || 'Vehicle'}${vehicleName ? ` (${vehicleName})` : ''} — ${form.maintenance_type}${form.description ? ': ' + form.description : ''}`
 
       const upsertSupplierTxn = async (expId, amount) => {
@@ -304,14 +305,20 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
       {showForm && (
         <div style={{ ...styles.card, borderLeft: `4px solid ${theme.accent}`, marginBottom: '16px' }}>
           <div style={{ fontWeight: '700', marginBottom: '12px', color: theme.text }}>{editTarget ? 'Edit Maintenance Record' : 'New Maintenance Record'}</div>
-          <div style={styles.grid(3)}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 16 }}>
+            <div style={styles.formGroup}><label style={styles.label} htmlFor="maintenance-site">Site where the fault happened</label>
+              <select id="maintenance-site" style={styles.input} value={form.site_id} onChange={e => setForm(f => ({ ...f, site_id: e.target.value }))}>
+                <option value="">None (Dutse)</option>
+                {(sites.data || []).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select><ErrorBox error={sites.error} />
+            </div>
             <div style={styles.formGroup}><label style={styles.label}>Date</label><input style={styles.input} type="date" value={form.maintenance_date} onChange={e => setForm(f => ({ ...f, maintenance_date: e.target.value }))} /></div>
             <div style={styles.formGroup}><label style={styles.label}>Type</label>
               <select style={styles.input} value={form.maintenance_type} onChange={e => setForm(f => ({ ...f, maintenance_type: e.target.value }))}>
                 {MAINTENANCE_TYPES.map(t => <option key={t}>{t}</option>)}
               </select></div>
             <div style={styles.formGroup}><label style={styles.label}>Cost (₦)</label><input style={styles.input} type="number" inputMode="decimal" value={form.cost} onChange={e => setForm(f => ({ ...f, cost: e.target.value }))} /></div>
-            <div style={{ ...styles.formGroup, gridColumn: 'span 3' }}><label style={styles.label}>Description</label><input style={styles.input} placeholder="What was done?" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
+            <div style={{ ...styles.formGroup, gridColumn: '1 / -1' }}><label style={styles.label}>Description</label><input style={styles.input} placeholder="What was done?" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></div>
             <div style={styles.formGroup}>
               <label style={styles.label}>Vendor / Supplier</label>
               {suppliers.length > 0 ? (
@@ -342,7 +349,7 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
                 </label>
               )}
             </div>
-            <div style={{ ...styles.formGroup, gridColumn: 'span 2' }}><label style={styles.label}>Notes</label><input style={styles.input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+            <div style={{ ...styles.formGroup, gridColumn: '1 / -1' }}><label style={styles.label}>Notes</label><input style={styles.input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
           </div>
           {Number(form.cost) > 0 && <div style={{ fontSize: '12px', color: theme.green, marginBottom: '10px' }}><IconText icon={Check}>Cost will be logged to P&L{form.supplierId ? ' and recorded as supplier purchase' : ''}</IconText></div>}
           <div style={styles.row}>
@@ -354,12 +361,10 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
       {loading ? <Spinner /> : records.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px', color: theme.textMuted }}>No maintenance records yet.</div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>{['Date', 'Type', 'Description', 'Cost', 'Vendor', 'Downtime', 'Next Service', ''].map(h => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
-          <tbody>
+        <StackTable headers={['Date', 'Type', 'Description', 'Cost', 'Vendor', 'Downtime', 'Next Service', '']}>
             {records.map(r => (
               <tr key={r.id}>
-                <td style={styles.td}>{fmtDate(r.maintenance_date)}</td>
+                <td style={styles.td}>{fmtDate(r.maintenance_date)}{r.site?.name && <div style={{ color: theme.textMuted, fontSize: 12 }}>{r.site.name}</div>}</td>
                 <td style={styles.td}><span style={styles.badge(theme.blue)}>{r.maintenance_type}</span></td>
                 <td style={styles.td}>{r.description || '—'}</td>
                 <td style={styles.td}>
@@ -378,12 +383,13 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
+        </StackTable>
       )}
     </div>
   )
 }
+
+export const MaintenanceTab = withPhase7Touch(MaintenanceTabBody)
 
 // ── FUEL LOG TAB ──────────────────────────────────────────────────
 const FuelLogTabBody = ({ vehicleId }) => {

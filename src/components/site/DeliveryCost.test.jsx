@@ -4,7 +4,7 @@ import DeliveryCost from './DeliveryCost'
 import { siteContractsService as api } from '../../services/siteContracts'
 vi.mock('../../services/siteContracts', () => ({ siteContractsService: { deliveryCost: vi.fn() } }))
 vi.mock('../../services/storage', () => ({ getSignedDocUrl: vi.fn() }))
-const totals = { loads: 9, blocks: 3600, budget_diesel_l: 63, budget_diesel: 126000, actual_diesel_l: 60, actual_diesel: 114600, fuel_entries: 2, open_tanks: 2, measured_l_per_load: null, budget_diesel_l_per_load: 7, diesel_variance: null, budget_loading: 36000, actual_loading: null, loads_without_loading_paid: 9, budget_driver: 75000, budget_total: 237000, actual_recorded_total: 114600 }
+const totals = { loads: 9, blocks: 3600, budget_diesel_l: 63, budget_diesel: 126000, actual_diesel_l: 60, actual_diesel: 114600, fuel_entries: 2, open_tanks: 2, measured_l_per_load: null, budget_diesel_l_per_load: 7, diesel_variance: null, budget_loading: 36000, actual_loading: null, loads_without_loading_paid: 9, budget_driver: 8865, actual_driver: null, loads_without_driver: 9, budget_total: 170865, actual_recorded_total: 114600 }
 const fill = { vehicle: 'Green truck', vehicle_number: 'BWR-100XB', date: '2026-11-24', litres: 30, amount: 57900, loads: 6, tank_open: true, first_fill: true, litres_per_load: 5, counts_in_measure: false }
 const response = { site_name: 'Kado', totals, fills: [fill], days: [{ date: '2026-11-24', loads: 6, budget_diesel_l: 42, actual_diesel_l: 30, budget_loading: 24000, actual_loading: null }] }
 const props = { siteId: 'kado', userProfile: { role: 'md' } }
@@ -25,7 +25,8 @@ it('defaults to this month and shows open tanks, missing pay and a first fill as
   expect(screen.getByText(/Green truck BWR-100XB/)).toHaveTextContent('30 L · ₦57,900 · 6 loads · 5 L a load so far')
   expect(screen.getByText('Tank open')).toBeInTheDocument()
   expect(screen.getByText('First fill — includes the drive to site, not a true measure')).toBeInTheDocument()
-  expect(screen.getByText('Paid through payroll — not shown')).toBeInTheDocument()
+  expect(screen.getByText(/9 loads without a driver/)).toBeInTheDocument()
+  expect(screen.getByText("Monthly pay spread over the month's trips")).toBeInTheDocument()
   expect(screen.getByText('Recorded so far')).toBeInTheDocument()
   expect(within(screen.getByText('Loaders', { selector: 'td' }).closest('tr')).getAllByRole('cell')[3]).toBeEmptyDOMElement()
   fireEvent.click(screen.getByText('By day'))
@@ -93,4 +94,11 @@ it('marks a later fill that includes the drive to site as not a true measure', a
   render(<DeliveryCost {...props} />)
   expect(await screen.findByText('Includes the drive to site — not a true measure')).toBeInTheDocument()
   expect(screen.queryByText('First fill — includes the drive to site, not a true measure')).not.toBeInTheDocument()
+})
+
+it('compares actual driver pay against the trip budget only when every load has a driver', async () => {
+  api.deliveryCost.mockResolvedValue({ ...response, totals: { ...totals, actual_driver: 44032, budget_driver: 8865, loads_without_driver: 0 } })
+  render(<DeliveryCost {...props} />)
+  expect(await screen.findByText('+₦35,167')).toHaveStyle({ color: '#f06b6b' })
+  expect(screen.getByText('₦44,032')).toBeInTheDocument()
 })

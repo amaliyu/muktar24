@@ -62,7 +62,7 @@ export const paymentRequestsService = {
     return data || [];
   },
 
-  async create({ site_id, amount, purpose, expense_category_id, disbursement_method, supplier_id, payee_name, payee_bank_name, payee_account_number, payee_account_name, category_other_note, order_item_id }) {
+  async create({ site_id, amount, purpose, expense_category_id, disbursement_method, supplier_id, payee_name, payee_bank_name, payee_account_number, payee_account_name, category_other_note, order_item_id, paid_to_requester = false, own_account_reason }) {
     const { data: ref, error: refErr } = await supabase.rpc('get_next_payment_request_reference');
     if (refErr) throw refErr;
     const { data: { user } } = await supabase.auth.getUser();
@@ -84,6 +84,8 @@ export const paymentRequestsService = {
         payee_account_name: payee_account_name || null,
         category_other_note: category_other_note || null,
         order_item_id: order_item_id || null,
+        paid_to_requester,
+        own_account_reason: paid_to_requester ? own_account_reason || null : null,
       })
       .select()
       .single();
