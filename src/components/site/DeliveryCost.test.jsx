@@ -88,3 +88,9 @@ it('reloads for another site or a revision, without showing previous site data',
   rerender(<DeliveryCost {...props} siteId="life" revision={1} />)
   await waitFor(() => expect(api.deliveryCost).toHaveBeenCalledTimes(3))
 })
+it('marks a later fill that includes the drive to site as not a true measure', async () => {
+  api.deliveryCost.mockResolvedValue({ ...response, fills: [{ ...fill, vehicle: 'Yellow truck', vehicle_number: 'RBC-588YD', first_fill: false, positioning: true, loads: 3, litres_per_load: 10 }] })
+  render(<DeliveryCost {...props} />)
+  expect(await screen.findByText('Includes the drive to site — not a true measure')).toBeInTheDocument()
+  expect(screen.queryByText('First fill — includes the drive to site, not a true measure')).not.toBeInTheDocument()
+})

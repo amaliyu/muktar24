@@ -65,6 +65,7 @@ export default function DeliveryCost({ siteId, userProfile, revision = 0 }) {
         <div>{fill.vehicle} {fill.vehicle_number} · {fmtDate(fill.date)} · {fmtDec(fill.litres)} L · {fmtNaira(fill.amount)} · {fmtQty(fill.loads)} loads{fill.litres_per_load != null && <> · {fmtDec(fill.litres_per_load)} L a load{fill.tank_open ? ' so far' : ''}</>}</div>
         {fill.tank_open && <div style={ui.hint}>Tank open</div>}
         {fill.first_fill && <div style={ui.hint}>First fill — includes the drive to site, not a true measure</div>}
+        {fill.positioning && !fill.first_fill && <div style={ui.hint}>Includes the drive to site — not a true measure</div>}
         {fill.counts_in_measure && <div style={{ ...ui.hint, color: measuredColor(fill.litres_per_load) }}>Measured</div>}
       </div>)}
       {t.fuel_entries === 0 && t.loads > 0 && <p style={ui.hint}>No truck diesel recorded for this site in this period. Record it under Vehicles → Fuel Log with the site chosen.</p>}
