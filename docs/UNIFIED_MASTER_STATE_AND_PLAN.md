@@ -1708,6 +1708,16 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **4 Dec position:** 60 L bought (NGN 114,600) for 9 loads (Green 30 L / 6 loads, Yellow 30 L / 3 loads), budget 63 L (NGN 126,000) — under budget even with the drive from Dutse and diesel still in the tanks; the next refills give the true litres per load. My first reading (60 L against the 6 loads of 3 Dec, "NGN 29,400 over") was wrong. Truck diesel is still requested on WhatsApp, not in the app. ICO follow-up `kado-delivery-costs-2026-12`.
 - b26: site on the truck fuel form, loaders paid on handovers, Delivery cost card on the Handovers page.
 
+### Site payment rules (MD 2026-12-04)
+- MD: each site requests its own diesel, loading/offloading and truck repairs **in the app**, paid into the vendor's or labourer's account. Where there is no account the site manager may request it into **his own account with a reason**, and must present the **evidence within 4 days** of payment confirmation. Truck repairs are recorded for the site where the truck developed the fault. Driver cost: the monthly pay spread over that month's trips (MD chose the recommendation).
+- Existing: payment request categories Delivery Fuel (closes on vehicle_fuel_log), Loading and Offloading (truck_loading_log), Truck Maintenance (vehicle_maintenance).
+- **DB** (`20261204020218_site_payment_own_account_evidence`):
+  - `payment_requests.paid_to_requester`, `own_account_reason` (required, at least 10 characters, when paid to the requester), `evidence_due_on` (set to payment date + 4 when it is disbursed).
+  - `run_own_account_evidence_checks()` daily 07:15 UTC (`own-account-evidence-daily`): overdue → the requester is reminded daily; first time also an ICO follow-up `own-acct-evidence:<pr>` and an MD notice. Closing the request ticks the ICO item. Reminder log `pr_evidence_reminders`.
+  - `vehicle_maintenance.site_id`.
+  - Kado 25 Nov loads: loaders paid NGN 12,000 on 29 Nov (to Kayode Ojo) — `loading_paid` NGN 4,000 per load.
+- Still to do: UI (own-account tick box and reason, evidence due date, site on truck repairs; a loader-pay request at a client site linked to its handovers) and the site cost-against-budget page.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
