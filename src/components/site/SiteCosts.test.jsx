@@ -69,3 +69,9 @@ it('hides on 42501 and surfaces other RPC errors', async () => {
   render(<SiteCosts />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Choose a valid period.')
 })
+it('shows an incomplete within-budget result in amber, not green', async () => {
+  api.costSummary.mockResolvedValue({ ...data, overall: { ...data.overall, over: false, variance: -2000, complete: false } })
+  render(<SiteCosts />)
+  expect(await screen.findByText('Within budget so far — figures incomplete')).toHaveStyle({ color: '#f5a623' })
+  expect(screen.queryByText('Within budget')).toBeNull()
+})

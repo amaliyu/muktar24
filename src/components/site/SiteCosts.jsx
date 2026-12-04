@@ -72,7 +72,7 @@ function SiteCosts({ assignedSiteId }) {
     {result.loading && <p role="status">Loading costs…</p>}
     {data && <>
       <section aria-label="Overall cost" style={panel}>
-        <strong style={{ display: 'block', fontSize: 28, color: overall.over ? theme.red : theme.green }}>{overall.over ? 'Over budget' : 'Within budget'}</strong>
+        <strong style={{ display: 'block', fontSize: 28, color: overall.over ? theme.red : overall.complete ? theme.green : theme.accent }}>{overall.over ? 'Over budget' : overall.complete ? 'Within budget' : 'Within budget so far — figures incomplete'}</strong>
         <div style={{ fontSize: 22, color: costColor(overall.variance) }}>{signedMoney(overall.variance)}</div>
         <p>Budget {fmtNaira(overall.budget_total)} · Actual {fmtNaira(overall.actual_total)}</p>
         {!overall.complete && <p style={{ color: theme.accent }}>Some figures are missing — see the lines marked Incomplete. The result may change.</p>}
