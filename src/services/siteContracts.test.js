@@ -66,8 +66,8 @@ describe('siteContractsService — errors are surfaced, never swallowed (Rule 10
     const transport = { waybill_no: 'WB1', vehicle_id: null, vehicle_plate: 'XYZ', driver_staff_id: null, driver_name: 'Guest', loader_ids: ['l'] }
     await siteContractsService.transportOptions('s', '2026-11-25')
     expect(state.mock.calls[0]).toEqual({ rpc: 'handover_transport_options', args: { p_site_id: 's', p_date: '2026-11-25' } })
-    await siteContractsService.createHandover({ ...transport, broken_loading: 3, broken_offloading: 2, early_reason: 'Client requested early', under_cure_qty: 130, site_id: 's', otherTruck: true })
-    expect(state.mock.calls[1].ops.find(x => x[0] === 'insert')[1]).toEqual({ ...transport, broken_loading: 3, broken_offloading: 2, early_reason: 'Client requested early', site_id: 's' })
+    await siteContractsService.createHandover({ ...transport, loading_paid: 4000, broken_loading: 3, broken_offloading: 2, early_reason: 'Client requested early', under_cure_qty: 130, site_id: 's', otherTruck: true })
+    expect(state.mock.calls[1].ops.find(x => x[0] === 'insert')[1]).toEqual({ ...transport, loading_paid: 4000, broken_loading: 3, broken_offloading: 2, early_reason: 'Client requested early', site_id: 's' })
     await siteContractsService.updateTransport('h', { ...transport, qty_handed_over: 900, status: 'accepted' })
     expect(state.mock.calls[2].ops.find(x => x[0] === 'update')[1]).toEqual(transport)
   })
@@ -150,4 +150,19 @@ it('sends detail RPC arguments, null photo to retain it, and null requisition to
   expect(state.mock.calls[1].args).toMatchObject({ p_photo_path: 'new.jpg', p_requisition_id: 'req' })
   state.resolve = () => ({ data: null, error: { message: 'This delivery is voided.' } })
   await expect(siteContractsService.updateReceiptDetails('receipt', details)).rejects.toMatchObject({ message: 'This delivery is voided.' })
+})
+
+it('calls delivery cost with the requested period and updates only loading_paid', async () => {
+  state.mock.calls.length = 0
+  state.resolve = () => ({ data: [{ id: 'h' }], error: null })
+  await siteContractsService.deliveryCost('s', '2026-11-01', '2026-11-26')
+  expect(state.mock.calls[0]).toEqual({ rpc: 'site_delivery_cost', args: { p_site_id: 's', p_from: '2026-11-01', p_to: '2026-11-26' } })
+  await siteContractsService.updateLoadingPaid('h', 4000)
+  expect(state.mock.calls[1].ops.find(o => o[0] === 'update')[1]).toEqual({ loading_paid: 4000 })
+  await siteContractsService.updateLoadingPaid('h', null)
+  expect(state.mock.calls[2].ops.find(o => o[0] === 'update')[1]).toEqual({ loading_paid: null })
+  state.resolve = () => ({ data: [], error: null })
+  await expect(siteContractsService.updateLoadingPaid('h', 4000)).rejects.toThrow(/not saved/)
+  state.resolve = () => ({ data: null, error: { message: 'Choose a valid period.' } })
+  await expect(siteContractsService.deliveryCost('s', '', '')).rejects.toMatchObject({ message: 'Choose a valid period.' })
 })

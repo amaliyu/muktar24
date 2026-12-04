@@ -1,10 +1,11 @@
+import { useSiteRead } from './site/useSiteRead'
 import React, { useState, useEffect, useRef } from 'react'
 import { vehiclesService, maintenanceService, fuelLogService, vehicleDocumentsService } from '../services/vehicles'
 import { staffService } from '../services/staff'
 import { expensesService } from '../services/accounting'
 import { suppliersService, supplierTransactionsService } from '../services/suppliers'
 import { supabase } from '../lib/supabase'
-import { ConfirmDialog, fmtDate, fmtDay } from './site/siteUi'
+import { ConfirmDialog, ErrorBox, StackTable, withPhase7Touch, fmtDate, fmtDay } from './site/siteUi'
 import { deleteMaintenanceRecord, deleteWhere } from '../utils/checkedDelete'
 import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Package, User, X } from 'lucide-react'
 import { Ico, IconText, IconButton } from './Ico'
@@ -385,15 +386,16 @@ const MaintenanceTab = ({ vehicleId, vehicleNumber, vehicleName }) => {
 }
 
 // ── FUEL LOG TAB ──────────────────────────────────────────────────
-const FuelLogTab = ({ vehicleId }) => {
+const FuelLogTabBody = ({ vehicleId }) => {
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [alert, setAlert] = useState(null)
   const [confirmDel, setConfirmDel] = useState(null)
+  const sites = useSiteRead(() => fuelLogService.clientSites(), [])
   const today = todayStr()
-  const emptyForm = { date: today, litres_dispensed: '', cost_per_litre: '', total_cost: '', odometer_reading: '', dispensed_by: '', purpose: 'delivery', notes: '' }
+  const emptyForm = { date: today, litres_dispensed: '', cost_per_litre: '', total_cost: '', odometer_reading: '', dispensed_by: '', purpose: 'delivery', notes: '', site_id: '' }
   const [form, setForm] = useState(emptyForm)
 
   const load = async () => {
@@ -412,7 +414,7 @@ const FuelLogTab = ({ vehicleId }) => {
     if (!form.date || !form.litres_dispensed) return setAlert({ type: 'error', msg: 'Date and litres are required.' })
     setSaving(true)
     try {
-      await fuelLogService.create({ ...form, vehicle_id: vehicleId, litres_dispensed: litres, cost_per_litre: cpl, total_cost: autoTotal || (Number(form.total_cost) || 0), odometer_reading: form.odometer_reading ? Number(form.odometer_reading) : null })
+      await fuelLogService.create({ ...form, site_id: form.site_id || null, vehicle_id: vehicleId, litres_dispensed: litres, cost_per_litre: cpl, total_cost: autoTotal || (Number(form.total_cost) || 0), odometer_reading: form.odometer_reading ? Number(form.odometer_reading) : null })
       setForm(emptyForm); setShowForm(false)
       setAlert({ type: 'success', msg: 'Fuel entry saved.' })
       await load()
@@ -429,7 +431,7 @@ const FuelLogTab = ({ vehicleId }) => {
   const totalLitres = entries.reduce((s, e) => s + Number(e.litres_dispensed || 0), 0)
 
   return (
-    <div>
+    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
       {alert && <AlertBar msg={alert.msg} type={alert.type} onClose={() => setAlert(null)} />}
       {confirmDel && <ConfirmDialog title={`Delete the fuel entry of ${fmtDate(confirmDel.date)} (${fmt(confirmDel.litres_dispensed)} L, ${naira(confirmDel.total_cost)})?`} body="This cannot be undone." confirmLabel="Delete entry" danger onCancel={() => setConfirmDel(null)} onConfirm={() => { const x = confirmDel; setConfirmDel(null); handleDelete(x.id) }} />}
       <div style={{ ...styles.row, justifyContent: 'space-between', marginBottom: '16px' }}>
@@ -441,10 +443,18 @@ const FuelLogTab = ({ vehicleId }) => {
       </div>
       {showForm && (
         <div style={{ ...styles.card, borderLeft: `4px solid ${theme.green}`, marginBottom: '16px' }}>
-          <div style={styles.grid(3)}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 16 }}>
+            <div style={styles.formGroup}><label style={styles.label} htmlFor="fuel-site">Site</label>
+              <select id="fuel-site" style={styles.input} value={form.site_id} onChange={e => setForm(f => ({ ...f, site_id: e.target.value }))}>
+                <option value="">None (Dutse / sales)</option>
+                {(sites.data || []).map(site => <option key={site.id} value={site.id}>{site.name}</option>)}
+              </select>
+              <p style={{ color: theme.textMuted, fontSize: 12 }}>Choose the site when the diesel is for deliveries at a client site (Kado, Life Camp). Record every refill — litres per load is measured from one refill to the next.</p>
+              <ErrorBox error={sites.error} />
+            </div>
             <div style={styles.formGroup}><label style={styles.label}>Date</label><input style={styles.input} type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
-            <div style={styles.formGroup}><label style={styles.label}>Litres Dispensed</label><input style={styles.input} type="number" inputMode="decimal" placeholder="0" value={form.litres_dispensed} onChange={e => setForm(f => ({ ...f, litres_dispensed: e.target.value }))} /></div>
-            <div style={styles.formGroup}><label style={styles.label}>Cost per Litre (₦)</label><input style={styles.input} type="number" inputMode="decimal" placeholder="0" value={form.cost_per_litre} onChange={e => setForm(f => ({ ...f, cost_per_litre: e.target.value }))} /></div>
+            <div style={styles.formGroup}><label style={styles.label} htmlFor="fuel-litres">Litres Dispensed</label><input id="fuel-litres" style={styles.input} type="number" inputMode="decimal" placeholder="0" value={form.litres_dispensed} onChange={e => setForm(f => ({ ...f, litres_dispensed: e.target.value }))} /></div>
+            <div style={styles.formGroup}><label style={styles.label} htmlFor="fuel-price">Cost per Litre (₦)</label><input id="fuel-price" style={styles.input} type="number" inputMode="decimal" placeholder="0" value={form.cost_per_litre} onChange={e => setForm(f => ({ ...f, cost_per_litre: e.target.value }))} /></div>
             <div style={styles.formGroup}><label style={styles.label}>Total Cost (₦) {autoTotal > 0 ? <span style={{ color: theme.green }}>= {naira(autoTotal)}</span> : '(auto)'}</label><input style={styles.input} type="number" inputMode="decimal" placeholder="Auto-calculated" value={autoTotal || form.total_cost} readOnly={autoTotal > 0} onChange={e => setForm(f => ({ ...f, total_cost: e.target.value }))} /></div>
             <div style={styles.formGroup}><label style={styles.label}>Odometer (km)</label><input style={styles.input} type="number" inputMode="decimal" value={form.odometer_reading} onChange={e => setForm(f => ({ ...f, odometer_reading: e.target.value }))} /></div>
             <div style={styles.formGroup}><label style={styles.label}>Dispensed By</label><input style={styles.input} value={form.dispensed_by} onChange={e => setForm(f => ({ ...f, dispensed_by: e.target.value }))} /></div>
@@ -453,7 +463,7 @@ const FuelLogTab = ({ vehicleId }) => {
                 <option value="delivery">Delivery</option>
                 <option value="other">Other</option>
               </select></div>
-            <div style={{ ...styles.formGroup, gridColumn: 'span 2' }}><label style={styles.label}>Notes</label><input style={styles.input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+            <div style={{ ...styles.formGroup, gridColumn: '1 / -1' }}><label style={styles.label}>Notes</label><input style={styles.input} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
           </div>
           <div style={styles.row}>
             <button style={styles.btn('primary')} onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save Entry'}</button>
@@ -464,12 +474,10 @@ const FuelLogTab = ({ vehicleId }) => {
       {loading ? <Spinner /> : entries.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '40px', color: theme.textMuted }}>No fuel entries yet.</div>
       ) : (
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>{['Date', 'Litres', 'Cost/Litre', 'Total Cost', 'Odometer', 'Dispensed By', 'Purpose', 'Notes', ''].map(h => <th key={h} style={styles.th}>{h}</th>)}</tr></thead>
-          <tbody>
+        <StackTable headers={['Date', 'Litres', 'Cost/Litre', 'Total Cost', 'Odometer', 'Dispensed By', 'Purpose', 'Notes', '']}>
             {entries.map(e => (
               <tr key={e.id}>
-                <td style={styles.td}>{fmtDate(e.date)}</td>
+                <td style={styles.td}>{fmtDate(e.date)}{e.site?.name && <div style={{ color: theme.textMuted, fontSize: 12 }}>{e.site.name}</div>}</td>
                 <td style={styles.td}><strong style={{ color: theme.blue }}>{fmt(e.litres_dispensed)} L</strong></td>
                 <td style={styles.td}>{e.cost_per_litre ? naira(e.cost_per_litre) : '—'}</td>
                 <td style={styles.td}><strong style={{ color: theme.accent }}>{naira(e.total_cost)}</strong></td>
@@ -480,12 +488,13 @@ const FuelLogTab = ({ vehicleId }) => {
                 <td style={styles.td}><button style={{ ...styles.btn('danger'), padding: '3px 8px', fontSize: '11px' }} onClick={() => setConfirmDel(e)}>Delete</button></td>
               </tr>
             ))}
-          </tbody>
-        </table>
+        </StackTable>
       )}
     </div>
   )
 }
+
+export const FuelLogTab = withPhase7Touch(FuelLogTabBody)
 
 // ── DOCUMENTS TAB ─────────────────────────────────────────────────
 const DocumentsTab = ({ vehicleId }) => {
