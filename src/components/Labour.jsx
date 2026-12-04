@@ -5,7 +5,7 @@ import { LateReasonField, useLateReason } from './LateReasonField'
 import { lagosToday } from '../utils/lateEntry'
 import { todayLagos } from '../utils/lagosDate'
 import { weeklyPayrollService } from '../services/weeklyPayroll'
-import { rosterService, rateChangeService, addLabourWorker } from '../services/labour'
+import { rosterService, rateChangeService, addLabourWorker, dailyWagesService } from '../services/labour'
 import { checkedWrite } from '../utils/checkedWrite'
 import { aggregateRosterWorkers, payrollSources, selectedPayrollRows } from '../utils/payrollMath'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
@@ -26,8 +26,8 @@ const theme = {
   text: '#e8eaf0', textMuted: '#a0a7bf',
 }
 
-const rosterPayment = roster => roster.payment_status === 'paid'
-  ? `Paid ${naira(roster.paid_amount ?? roster.total_daily_cost)}${roster.paid_to ? ' to ' + roster.paid_to : ''}${roster.payment_reference ? ', ref ' + roster.payment_reference : ''}${roster.paid_at ? ', ' + new Date(roster.paid_at).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }) : ''}`
+export const rosterPayment = roster => roster.payment_status === 'paid'
+  ? `${roster.paid_outside_app ? 'Paid outside the app' : 'Paid'} ${naira(roster.paid_amount ?? roster.total_daily_cost)}${roster.paid_to ? ' to ' + roster.paid_to : ''}${roster.payment_reference ? ', ref ' + roster.payment_reference : ''}${roster.paid_at ? ', ' + new Date(roster.paid_at).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }) : ''}`
   : 'Not paid'
 
 const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString()}`
@@ -434,6 +434,11 @@ function DailyRosters({ pool, roles, userProfile, assignedSiteId, rosterTarget, 
   }, [rosterTarget, rosters, onClearRosterTarget])
 
   const handleAction = async (roster, action, comment = '') => {
+    if (action === 'undo_outside') {
+      await dailyWagesService.undoOutside(roster.id, comment)
+      await loadRosters(); onChange?.()
+      return
+    }
     let update = {}
     if (action === 'submit') update = { ico_status: 'submitted', submitted_by: userProfile?.full_name, submitted_date: todayStr() }
     else if (action === 'ico_approve') update = { ico_status: 'ico_approved', ico_approved_by: userProfile?.full_name, ico_approval_date: todayStr() }
@@ -1000,6 +1005,7 @@ function RosterDetail({ roster, sites = [], roles, pool, userProfile, onBack, on
   const [comment, setComment] = useState('')
   const [actioning, setActioning] = useState(false)
   const [loadError, setLoadError] = useState('')
+  const [undoOpen, setUndoOpen] = useState(false), [undoReason, setUndoReason] = useState('')
 
   useEffect(() => {
     supabase.from('daily_roster_entries').select('*').eq('roster_id', roster.id).then(({ data, error }) => {
@@ -1060,6 +1066,19 @@ function RosterDetail({ roster, sites = [], roles, pool, userProfile, onBack, on
         </div>
       </div>
 
+      {roster.paid_outside_app && <div style={styles.card}>
+        <p>Why outside the app: {roster.paid_outside_reason}</p>
+        {hasRole(userProfile, 'md') && (!undoOpen ? <button style={{ ...styles.btn('ghost'), minHeight: 44 }} onClick={() => setUndoOpen(true)}>Undo payment record</button> : <div>
+          <label>Reason for undoing payment<textarea style={{ ...styles.input, width: '100%', boxSizing: 'border-box', minHeight: 44 }} minLength={10} required value={undoReason} onChange={e => setUndoReason(e.target.value)} /></label>
+          <button style={{ ...styles.btn('danger'), minHeight: 44 }} disabled={actioning || undoReason.trim().length < 10} onClick={async () => {
+            setActioning(true); setLoadError('')
+            try { await onAction(roster, 'undo_outside', undoReason.trim()); setUndoOpen(false); setUndoReason('') }
+            catch (error) { setLoadError(error.message) }
+            finally { setActioning(false) }
+          }}>Confirm</button>{' '}
+          <button style={{ ...styles.btn('ghost'), minHeight: 44 }} disabled={actioning} onClick={() => { setUndoOpen(false); setUndoReason('') }}>Cancel</button>
+        </div>)}
+      </div>}
       {/* Approval Journey */}
       {(() => {
         const steps = [

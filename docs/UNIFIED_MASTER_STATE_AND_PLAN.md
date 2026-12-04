@@ -1739,7 +1739,7 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - `wage_payment_request_options(site)` — disbursed/closed requests at the site in the last 120 days with money not yet linked, wage-like first.
   - Tested rolled back (roles, MD approval, amount, one site, dates, already paid, lock, link removes the double cost, over-link, undisbursed request, undo, MD notice, paid guard). Cost page output unchanged for both sites after applying (no links yet).
 - Life Camp wage requests: APC-PR-00166 (17 Nov) and 00165 (18 Nov) disbursed NGN 44,500 each; 00164 (21 Nov) and 00168 (23 Nov, NGN 66,000) still ICO-approved, not disbursed.
-- Still to do: UI (b28), then Umar and Abubakar backfill.
+- b28: Wages to pay lets MD, ICO and accountant record one outside payment for past roster days at one site, optionally linked to a payment request; roster details show the reason and let the MD undo it. In-app transfers and the home card stay MD/accountant only. Next: Umar and Abubakar backfill; preview role checks before merge.
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
