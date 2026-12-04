@@ -1728,6 +1728,19 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **1 Nov–4 Dec readings:** Kado — cement 298 bags vs 313, production diesel 306 L vs 510, dust worked out from the standard (not measured), labour roster 9 of 17 days; delivery NGN 170,632 recorded vs NGN 170,865 budget, driver NGN 44,032 vs NGN 8,865 (Emmanuel James NGN 70,000 a month over few trips). Life Camp — cement 220 bags vs 199 (over), no daily roster (0 of 13 days). Both "within budget" overall only because labour and site costs are largely not in the app.
 - b27: the page, own-account payment UI, truck repair site, delivery card driver row.
 
+### Wages paid outside the app (MD 2026-12-04)
+- MD asked whether the roster can be backfilled. It can: the Daily Roster form takes a past date with a late reason (at least 10 characters). Missing roster days: Kado 10–12 and 16–20 Nov (Umar); Life Camp 17, 18, 20–24, 26–28 Nov and 30 Nov–2 Dec (Abubakar, APM to 31 Dec).
+- Gap: a backfilled roster could never be marked paid (paying in the app needs every worker's check-in; the MD's missed-check-in fix reaches back only 7 days; Life Camp's site location was only approved on 3 Dec, so it has no check-ins before then), and wages also paid through a payment request were counted twice (roster expense + request expense). All 9 Kado rosters in the app (23 Nov–2 Dec, NGN 450,000) are still "unpaid", MD approval pending. MD chose to build "Paid outside the app" before the backfill.
+- **DB** (`20261204045648_roster_wages_paid_outside_app`, `20261204045753_site_cost_summary_linked_wages`):
+  - `daily_roster` + `paid_outside_app`, `paid_outside_reason`, `payment_request_id`.
+  - `record_wages_paid_outside(roster_ids[], amount, paid_on, paid_to, reason, reference?, payment_request_id?)` — MD, ICO or accountant; one payment for one or more past days at one daily-pay site; amount must equal the rosters' total; reason at least 10 characters; date not in the future or before the first day. ICO/accountant need the MD's approval of each roster first; the MD recording it approves it. Site users are told; the MD is told when someone else records it.
+  - Linking a disbursed/closed payment request: its expense carries the cost and the roster's own expense is removed (`sync_expense_from_roster` skips linked rosters; the trigger also fires on `payment_request_id`). The rosters linked to a request may not exceed what it paid. The cost page counts only the part of a linked request above its rosters (e.g. an operator allowance) as a running cost.
+  - `undo_wages_paid_outside(roster_id, reason)` — MD only; restores the roster expense. Workers on a roster paid outside the app are locked with a message saying the MD can undo it.
+  - `wage_payment_request_options(site)` — disbursed/closed requests at the site in the last 120 days with money not yet linked, wage-like first.
+  - Tested rolled back (roles, MD approval, amount, one site, dates, already paid, lock, link removes the double cost, over-link, undisbursed request, undo, MD notice, paid guard). Cost page output unchanged for both sites after applying (no links yet).
+- Life Camp wage requests: APC-PR-00166 (17 Nov) and 00165 (18 Nov) disbursed NGN 44,500 each; 00164 (21 Nov) and 00168 (23 Nov, NGN 66,000) still ICO-approved, not disbursed.
+- Still to do: UI (b28), then Umar and Abubakar backfill.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
