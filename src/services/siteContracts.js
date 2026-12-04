@@ -200,6 +200,9 @@ export const siteContractsService = {
   },
 
   async transportOptions(site, date) { return must(await supabase.rpc('handover_transport_options', { p_site_id: site, p_date: date })) },
+  async costSummary(siteId, from, to) {
+    return must(await supabase.rpc('site_cost_summary', { p_site_id: siteId, p_from: from, p_to: to }))
+  },
   async deliveryCost(siteId, from, to) {
     return must(await supabase.rpc('site_delivery_cost', { p_site_id: siteId, p_from: from, p_to: to }))
   },

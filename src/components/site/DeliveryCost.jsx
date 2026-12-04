@@ -8,6 +8,14 @@ import { ErrorBox, fmtDate, fmtQty, fmtDec, fmtNaira, StackTable, theme, ui } fr
 
 export const DELIVERY_COST_ROLES = ['md', 'ico', 'accountant', 'board_member', 'logistics_manager', 'production_manager', 'assistant_production_manager', 'store_officer']
 export const deliveryMonthStart = date => date.slice(0, 7) + '-01'
+export function deliveryPeriodRange(period, today, custom) {
+  if (period === 'custom') return custom
+  if (period === 'last_month') {
+    const to = shiftScorecardDate(deliveryMonthStart(today), -1)
+    return { from: deliveryMonthStart(to), to }
+  }
+  return { from: period === 'week' ? shiftScorecardDate(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7)) : deliveryMonthStart(today), to: today }
+}
 const readControl = { 'data-board-allow': true, 'data-ico-allow': true }
 const costColor = value => Number(value) > 0 ? theme.red : theme.green
 const signedMoney = value => value == null ? '—' : (Number(value) > 0 ? '+' : Number(value) < 0 ? '−' : '') + fmtNaira(Math.abs(Number(value)))
@@ -17,10 +25,7 @@ export default function DeliveryCost({ siteId, userProfile, revision = 0 }) {
   const today = lagosToday()
   const [period, setPeriod] = useState('month')
   const [custom, setCustom] = useState({ from: deliveryMonthStart(today), to: today })
-  const from = period === 'custom' ? custom.from : period === 'week'
-    ? shiftScorecardDate(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7))
-    : deliveryMonthStart(today)
-  const to = period === 'custom' ? custom.to : today
+  const { from, to } = deliveryPeriodRange(period, today, custom)
   const allowed = hasRole(userProfile, ...DELIVERY_COST_ROLES) && !!siteId
   const valid = !!from && !!to && to >= from
   const result = useSiteRead(async () => allowed && valid
@@ -54,7 +59,10 @@ export default function DeliveryCost({ siteId, userProfile, revision = 0 }) {
           <td style={ui.td}>{fmtNaira(t.actual_loading)}{t.loads_without_loading_paid > 0 && <> · {fmtQty(t.loads_without_loading_paid)} loads not recorded</>}</td>
           <td style={{ ...ui.td, color: costColor(t.loading_variance) }}>{t.loads_without_loading_paid > 0 || t.loading_variance == null ? '' : signedMoney(t.loading_variance)}</td>
         </tr>
-        <tr><td style={ui.td}>Driver</td><td style={ui.td}>{fmtNaira(t.budget_driver)}</td><td style={ui.td}>Paid through payroll — not shown</td><td style={ui.td} /></tr>
+        <tr><td style={ui.td}>Driver<div style={ui.hint}>Monthly pay spread over the month's trips</div></td><td style={ui.td}>{fmtNaira(t.budget_driver)}</td>
+          <td style={ui.td}>{fmtNaira(t.actual_driver)}{t.loads_without_driver > 0 && <> · {fmtQty(t.loads_without_driver)} loads without a driver</>}</td>
+          <td style={{ ...ui.td, color: costColor(Number(t.actual_driver) - Number(t.budget_driver)) }}>{t.loads_without_driver === 0 && t.actual_driver != null ? signedMoney(Number(t.actual_driver) - Number(t.budget_driver)) : ''}</td>
+        </tr>
         <tr><td style={ui.td}>Total</td><td style={ui.td}>{fmtNaira(t.budget_total)}</td><td style={ui.td}>Recorded so far<div>{fmtNaira(t.actual_recorded_total)}</div></td><td style={ui.td} /></tr>
       </StackTable>
       {t.measured_l_per_load != null
