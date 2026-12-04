@@ -1690,7 +1690,11 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - `queue_daily_summaries(p_only, p_redirect_to)`: one email per active staff user (md, ico, logistics/site, production, store, accountant) with a confirmed email and something open (the MD always); one per person per day; `p_redirect_to` sends a preview instead.
   - `claim_email_batch` / `mark_email_result` (service role only), `fn_kick_email_sender()` (pg_net call to the edge function), `run_daily_summary_emails()` = queue + send.
 - **Edge function** `send-email-outbox` (no JWT check: it only sends what is already queued) — Resend API with an idempotency key per email, 0.6 s between sends.
-- 4 Dec: previews of the MD's and Kayode's summaries sent to the MD (both delivered). **Next:** after the MD approves, schedule `run_daily_summary_emails()` at 06:30 UTC (07:30 Lagos).
+- 4 Dec: previews of the MD's and Kayode's summaries sent to the MD (both delivered). MD approved; cron `morning-summary-emails-daily` runs `run_daily_summary_emails()` at 06:30 UTC (07:30 Lagos) from 4 Dec.
+- **Alerts** (`20261204000851_email_alerts_and_daily_schedule`, MD: "send mail every time a new item requiring action comes up"):
+  - Trigger `trg_zz_notification_email_alert` on `notifications`: every new action_required notification (not "Reminder:") for a staff user with a confirmed email goes into `email_alert_pending`.
+  - Cron `email-alerts-every-5-min` runs `run_alert_emails()`: one email per person for what came in (waits 2 minutes after the last item so a burst goes together; up to 15 listed); items already read in the app are dropped; 22:00–06:00 Lagos they wait until 06:00.
+  - Volume before go-live (14 days): about 20 action items a day in all (max 46), MD about 12 a day — within Resend's free 100 a day.
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
