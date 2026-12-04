@@ -1681,6 +1681,17 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - Tested (rolled back): Life Camp counted 100 under 7,780 → 100 posted on APC-BATCH-086, yard and ready both −100; Kado 50 over → no change to the yard, follow-up and site notice made; the old 6-argument call still works.
 - b25: block count inputs on the count form, block lines on the review page, "app figure now" with a changed-since-submission notice.
 
+### Morning summary by email (MD 2026-12-04)
+- Staff were not reading the bell: on 4 Dec Kayode had 146 of 156 notifications unread (last read 26 Nov), all 50 of the past week; Umar 0 unread, Abubakar 6. MD: send by email before WhatsApp.
+- **Sending:** Resend account "abujaprecast", domain `notify.abujaprecast.com` (verified 4 Dec, region eu-west-1). Porkbun DNS records added: TXT `resend._domainkey.notify`, CNAME `send.notify` and `rsend.notify`, TXT `_dmarc` (`v=DMARC1; p=none;`). The Zoho mail records at the root are unchanged. Sending-only API key in the Supabase secret `RESEND_API_KEY` (entered by the MD). From `APCL Manager <alerts@notify.abujaprecast.com>`, replies go to amaliyu@abujaprecast.com.
+- **DB** (`20261203235538_morning_summary_email_queue`, `20261203235643_morning_summary_skip_repeats`):
+  - `pg_net` enabled. New `email_outbox` (MD can read): to, subject, html, text, status pending/sending/sent/failed, up to 3 attempts, unique idempotency key.
+  - `fn_daily_summary(user)`: open staff tasks with their open checklist items (overdue marked), "Waiting for you" = `fn_summary_waiting` (unread action items of the last 14 days, without task reminders, new-task and follow-up notices, and for the ICO explained warnings — all already listed as follow-ups), unread count, app link. The MD's copy adds a team table: open items and oldest age, waiting, unread and last read, last sign-in.
+  - `queue_daily_summaries(p_only, p_redirect_to)`: one email per active staff user (md, ico, logistics/site, production, store, accountant) with a confirmed email and something open (the MD always); one per person per day; `p_redirect_to` sends a preview instead.
+  - `claim_email_batch` / `mark_email_result` (service role only), `fn_kick_email_sender()` (pg_net call to the edge function), `run_daily_summary_emails()` = queue + send.
+- **Edge function** `send-email-outbox` (no JWT check: it only sends what is already queued) — Resend API with an idempotency key per email, 0.6 s between sends.
+- 4 Dec: previews of the MD's and Kayode's summaries sent to the MD (both delivered). **Next:** after the MD approves, schedule `run_daily_summary_emails()` at 06:30 UTC (07:30 Lagos).
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
