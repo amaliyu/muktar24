@@ -1718,6 +1718,16 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - Kado 25 Nov loads: loaders paid NGN 12,000 on 29 Nov (to Kayode Ojo) — `loading_paid` NGN 4,000 per load.
 - Still to do: UI (own-account tick box and reason, evidence due date, site on truck repairs; a loader-pay request at a client site linked to its handovers) and the site cost-against-budget page.
 
+### Cost against budget at a glance (MD 2026-12-04)
+- MD: "see how production cost and delivery cost add up ... within budget or above, at individual item level and at overall totals level". Basis (MD: as recommended): budget and actual quantities both priced at the bill rates, so the page shows usage against budget, not price swings; spend at real prices alongside where recorded.
+- **DB** (`20261204021221_site_cost_summary`, `20261204021337_site_cost_summary_flags`, `20261204021423_delivery_cost_driver_per_trip`):
+  - `production_sites` + `cement_price_budget` 11,600, `dust_price_budget_per_t` 12,500, `dust_haulage_budget_per_t` 4,158.73 (NGN 120,000 per trip, 131 trips for 3,780 t), `site_opex_budget_per_day` 124,278.46, `driver_budget_per_trip` 985 (NGN 300,000 for 305 loads) — both client sites.
+  - `fn_delivery_driver_costs(site, from, to)`: per load, the driver's monthly pay (staff record, else site budget) spread over all his trips that month (client-site loads and Dutse waybills); the current month counts only the days so far. Driver = handover driver, else by name, else the truck's assigned driver.
+  - `site_cost_summary(site, from, to)`: production lines (cement, dust with haulage, production diesel — the greater of L/day and L/1,000 per day, labour and site running cost), delivery lines (truck diesel, loaders, driver), "other" (3/8 chippings — not in the bill, quantity only; breakage vs allowance; machine and truck repairs — not in the bill); totals and per block for production, delivery and overall; `complete` flags. Dust that equals the standard to the gram is flagged "worked out, not measured"; the running-cost line is incomplete unless every production day has a daily roster and says that costs paid outside the app are not counted.
+  - `site_delivery_cost` now budgets the driver per trip and returns `actual_driver`, `loads_without_driver`; the actual total includes the driver.
+- **1 Nov–4 Dec readings:** Kado — cement 298 bags vs 313, production diesel 306 L vs 510, dust worked out from the standard (not measured), labour roster 9 of 17 days; delivery NGN 170,632 recorded vs NGN 170,865 budget, driver NGN 44,032 vs NGN 8,865 (Emmanuel James NGN 70,000 a month over few trips). Life Camp — cement 220 bags vs 199 (over), no daily roster (0 of 13 days). Both "within budget" overall only because labour and site costs are largely not in the app.
+- b27: the page, own-account payment UI, truck repair site, delivery card driver row.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
