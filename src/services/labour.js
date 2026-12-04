@@ -330,6 +330,24 @@ export const payrollService = {
 
 
 export const dailyWagesService = {
+  async recordOutside(rosterIds, { amount, paidOn, paidTo, reason, reference, paymentRequestId }) {
+    const { data, error } = await supabase.rpc('record_wages_paid_outside', {
+      p_roster_ids: rosterIds, p_amount: Number(amount), p_paid_on: paidOn.trim(),
+      p_paid_to: paidTo.trim(), p_reason: reason.trim(), p_reference: reference?.trim() || null,
+      p_payment_request_id: paymentRequestId?.trim() || null,
+    })
+    if (error) throw error
+    return data
+  },
+  async undoOutside(rosterId, reason) {
+    const { error } = await supabase.rpc('undo_wages_paid_outside', { p_roster_id: rosterId, p_reason: reason.trim() })
+    if (error) throw error
+  },
+  async requestOptions(siteId) {
+    const { data, error } = await supabase.rpc('wage_payment_request_options', { p_site_id: siteId })
+    if (error) throw error
+    return data || []
+  },
   async recordMissedCheckIns(rosterId, reason) {
     const { data, error } = await supabase.rpc('record_missed_check_ins', { p_roster_id: rosterId, p_reason: reason.trim() })
     if (error) throw error
