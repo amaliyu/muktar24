@@ -1696,6 +1696,16 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - Cron `email-alerts-every-5-min` runs `run_alert_emails()`: one email per person for what came in (waits 2 minutes after the last item so a burst goes together; up to 15 listed); items already read in the app are dropped; 22:00–06:00 Lagos they wait until 06:00.
   - Volume before go-live (14 days): about 20 action items a day in all (max 46), MD about 12 a day — within Resend's free 100 a day.
 
+### Delivery budget and cost (MD 2026-12-04)
+- MD asked for actual delivery cost against budget. The budget is the Addendum No. 2 BOQ (Bilaad, 12 Oct 2026); MD: the same for both sites. Delivery diesel 2,142 L for 121,869 gross 9" blocks = **7 L per 400-block load** (6": 766 L at 500 per load = 7 L), NGN 2,000/L; loading/offloading **NGN 10 per block**; driver **NGN 150,000 a month** — about NGN 47.50 per 9" block in all.
+- **DB** (`20261204010837_delivery_budget_and_cost`):
+  - `site_block_standards` + `blocks_per_load`, `delivery_diesel_l_per_load`, `loading_rate_per_block` (Kado and Life Camp: 400/500, 7 L, NGN 10); `production_sites` + `driver_monthly_budget` (150,000), `delivery_diesel_price_budget` (2,000).
+  - `vehicle_fuel_log.site_id` (truck diesel bought for a client site's deliveries); `block_handovers.loading_paid` (NGN actually paid to the loaders for that load, blank = not recorded).
+  - `site_delivery_cost(site, from, to)`: per day and in total — loads, blocks, budget diesel (L, NGN), loaders and driver (driver pro rata to the period) against recorded fuel and loader pay, litres per load, variances.
+  - Recorded from the MD: Kado delivery diesel 30 L Yellow (1 Dec, WhatsApp request) and 30 L Green (3 Dec, date to confirm) at NGN 1,890.
+- **Finding:** 3 Dec, 6 loads: 60 L against 42 L (10 L a load against 7), NGN 113,400 against NGN 84,000 (+NGN 29,400) even at NGN 1,890/L. Truck diesel is requested on WhatsApp (24 Nov Green 30 L, 28 Nov Yellow 30 L + clutch repair, 1 Dec Yellow 30 L) and none of it is in the app. ICO follow-up `kado-delivery-costs-2026-12`.
+- b26: site on the truck fuel form, loaders paid on handovers, Delivery cost card on the Handovers page.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
