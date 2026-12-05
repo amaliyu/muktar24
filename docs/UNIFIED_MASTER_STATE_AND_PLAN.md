@@ -1695,6 +1695,9 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - Cron `email-alerts-every-5-min` runs `run_alert_emails()`: one email per person for what came in (waits 2 minutes after the last item so a burst goes together; up to 15 listed); items already read in the app are dropped; 22:00–06:00 Lagos they wait until 06:00.
   - Volume before go-live (14 days): about 20 action items a day in all (max 46), MD about 12 a day — within Resend's free 100 a day.
 
+### On the app heartbeat (b29, MD 2026-12-05)
+- The app stamps `user_profiles.last_login` every five minutes while a loaded user profile is on a visible page, as well as on the existing profile-load path. Hidden pages do not stamp; the timer clears on user change or unmount. Presence-write failures remain silent. Users admin calls this "Last on the app". No database changes.
+
 ### Delivery budget and cost (MD 2026-12-04)
 - MD asked for actual delivery cost against budget. The budget is the Addendum No. 2 BOQ (Bilaad, 12 Oct 2026); MD: the same for both sites. Delivery diesel 2,142 L for 121,869 gross 9" blocks = **7 L per 400-block load** (6": 766 L at 500 per load = 7 L), NGN 2,000/L; loading/offloading **NGN 10 per block**; driver **NGN 150,000 a month** — about NGN 47.50 per 9" block in all.
 - **DB** (`20261204010837_delivery_budget_and_cost`):

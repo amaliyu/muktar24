@@ -1,6 +1,14 @@
 import { supabase } from '../lib/supabase'
 
 export const authService = {
+  // Best-effort presence stamp: a failure must never interrupt using the app.
+  async touchLastLogin(userId) {
+    if (!userId) return
+    try {
+      await supabase.from('user_profiles').update({ last_login: new Date().toISOString() }).eq('id', userId)
+    } catch { /* Presence is optional. */ }
+  },
+
   /**
    * Create a user via the admin-create-user Edge Function. Requires the
    * caller to already be the active MD (enforced server-side with the

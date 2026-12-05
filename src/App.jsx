@@ -1,3 +1,4 @@
+import { useLastSeenHeartbeat } from './hooks/useLastSeenHeartbeat'
 import SiteCosts from './components/site/SiteCosts'
 import { OwnAccountFields, OwnAccountNotice, ownAccountMessage } from './components/site/OwnAccount'
 import PaidFrom, { FundPill } from './components/site/PaidFrom'
@@ -11378,7 +11379,7 @@ const UserManagement = ({ userProfile }) => {
           <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'13px' }}>
             <thead>
               <tr style={{ borderBottom:`2px solid ${theme.border}` }}>
-                {['','Name','Email','Role','Staff Record','Status','Last Login','Actions'].map(h =>
+                {['','Name','Email','Role','Staff Record','Status','Last on the app','Actions'].map(h =>
                   <th key={h} style={{ padding:'8px 10px', textAlign:'left', color:theme.textMuted, fontWeight:'700', fontSize:'11px', textTransform:'uppercase', letterSpacing:'0.06em' }}>{h}</th>
                 )}
               </tr>
@@ -11452,6 +11453,7 @@ const UserManagement = ({ userProfile }) => {
 export default function App() {
   const [session, setSession] = useState(undefined); // undefined = loading
   const [userProfile, setUserProfile] = useState(null);
+  useLastSeenHeartbeat(userProfile?.id);
   const taskSource = useTaskReminders(userProfile?.id);
   const [initialPayment, setInitialPayment] = useState(null);
   const [initialTask, setInitialTask] = useState(null);
@@ -11572,7 +11574,7 @@ export default function App() {
         return;
       }
       setUserProfile(await attachEffectiveRoles(profile));
-      supabase.from('user_profiles').update({ last_login: new Date().toISOString() }).eq('id', user.id).then(() => {}).catch(() => {}); // last-login stamp only
+      authService.touchLastLogin(user.id);
     } catch (err) {
       if (err?.code === 'PGRST116') {
         // No profile row at all — do not auto-create one.
