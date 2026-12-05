@@ -1741,6 +1741,17 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - Life Camp wage requests: APC-PR-00166 (17 Nov) and 00165 (18 Nov) disbursed NGN 44,500 each; 00164 (21 Nov) and 00168 (23 Nov, NGN 66,000) still ICO-approved, not disbursed.
 - b28: Wages to pay lets MD, ICO and accountant record one outside payment for past roster days at one site, optionally linked to a payment request; roster details show the reason and let the MD undo it. In-app transfers and the home card stay MD/accountant only. Next: Umar and Abubakar backfill; preview role checks before merge.
 
+### Action-required emails after 30 minutes (MD 2026-12-05)
+- Kado's diesel request APC-PR-00182 (30 L, NGN 57,900, Umar, 07:54) sat unseen: a new payment request told nobody until the ICO approved it, and the MD's queue only lists ICO-approved requests ("draft" in the app means waiting for the ICO).
+- MD rule: email whoever must act when an item has waited 30 minutes and they have not come on the app since it arrived.
+- **DB** (`20261205132546_action_required_email_after_30_min`):
+  - `trg_zz_pr_notify_ico_new` — a new payment request sends the ICO an action-required notification ("New payment request to check", with reference, amount, requester, site, purpose).
+  - `run_alert_emails` — an item is emailed only once it is 30 minutes old, not opened, and the person has not opened the app since it arrived (`user_profiles.last_login`, stamped when the app loads). Items the person came on the app after are dropped. Quiet hours 22:00–06:00 unchanged. Covers everyone who gets alert emails.
+  - Tested rolled back: emailed after 30 min when away; not emailed when the app was opened after; not emailed before 30 min.
+- APC-PR-00182 was given the ICO notification by hand at 14:25 (still waiting for the ICO).
+- Gaps noticed: Umar's requests 00171–00182 pay Abubakar Suleiman Aliyu (Life Camp logistics) with no account details, against the 4 Dec rule (vendor's account, or the requester's own with a reason); 00182 is filed as production fuel with purpose "30litres of diesel" — if it is for the trucks it belongs under delivery fuel.
+- Limit: `last_login` is stamped only when the app loads, not when a phone brings an open app back to the front, so someone who keeps the app open may still be emailed. Fix later in the app: stamp it when the app comes back to the front.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
