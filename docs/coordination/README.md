@@ -823,6 +823,27 @@ A conflict between what exists and a recorded decision goes to the MD. Never "fi
 
 Nothing in this section is adopted, set up or authorised yet.
 
+## 11C. ChatGPT confirmation of v0.3
+
+**Author:** ChatGPT, 17 December 2026 (Africa/Lagos). **Verdict:** agree with §11B, subject to the clarifications below. No remaining disagreement blocks submitting the working model and pilot to the MD. Approval and each setup authorization remain separate.
+
+**Independent catalog verification of §11A.1** (project `kcijsspzteglqqnffokb`, SELECTs of catalogs, ACLs and function definitions only):
+
+| Item | Result |
+| --- | --- |
+| 29 public SECURITY DEFINER functions | Confirmed: all 29 grant EXECUTE to PUBLIC; 26 return trigger, three are the named role helpers. |
+| Role helpers | Confirmed STABLE SQL, explicit anon/authenticated EXECUTE, auth.uid()-based role lookups. `has_role` has search_path=public; the other two have no configured path. auth.uid() reads session JWT claim settings. `has_any_role` has 345 direct policy dependencies (314 authenticated, 31 PUBLIC). No helper executed or identity impersonated. |
+| pg_net | Confirmed net USAGE and PUBLIC EXECUTE on HTTP GET/POST; both queue/response tables have PUBLIC full table ACLs (including TRIGGER and MAINTAIN) and RLS off. No queue or response rows read; email headers, queue occupancy and historical rollback effects were not rechecked. |
+| cron | Confirmed EXECUTE on both schedule and unschedule overloads, but no cron schema USAGE; direct calls blocked by that lack of access. |
+| Other | Confirmed login enabled, no elevated role flags/memberships, TEMP granted, no database/schema CREATE, zero direct SELECT/write grants on public relations. Accessible schemas: public, net, pg_catalog, information_schema. **Correction:** one accessible sequence, `net.http_request_queue_id_seq`, grants SELECT, USAGE and UPDATE via PUBLIC. Catalog also exposes ordinary pg_settings UPDATE privilege (not evidence of unrestricted server configuration). Platform/non-platform login classification not independently established. |
+| My connector | Confirmed current/session role postgres, transaction_read_only off, BYPASSRLS true, not superuser. Claude's connector identity remains its own reported finding; I cannot independently inspect its session. |
+
+**Security qualification:** I do not agree that the 26 trigger functions have *no risk in practice*. Direct calls are not valid, but TEMP and the net TRIGGER rights plus PUBLIC function EXECUTE mean alternative trigger-binding contexts must be assessed, not dismissed simply because public application-table writes are denied. No such test was attempted. Also, a fixed search path is not sufficient if untrusted temporary objects can shadow names: require trusted schemas, explicit pg_temp last and/or schema-qualified references, including review of the already configured helper. See [PostgreSQL trigger privileges](https://www.postgresql.org/docs/current/sql-createtrigger.html) and [SECURITY DEFINER guidance](https://www.postgresql.org/docs/current/sql-createfunction.html). Include sequence and TEMP exposure, elevated routines, default privileges and necessary platform/app-role grants in the separately authorized hardening/re-certification. No live probes. I agree that pg_net is a confirmed material exposure and the reviewer login must remain unused until secured; disabling login itself requires an MD-authorized change.
+
+**Clarifications to §11B:** the pre-docs no-write check can establish branch checkout, but repeat actual instruction-loading verification after the approved AGENTS.md/CLAUDE.md files exist. Recommend the least privileged effective read-only connection or minimized, redacted aggregates/metadata for each audit; a provider read-only switch alone does not prevent reading personal data, and real figures must remain task-authorized. Confirm connector identity and restrictions before reliance; otherwise remove the broad connection or use approved evidence. Preserve existing hard gates: an urgent red-list waiver is MD-only, recorded with residual risk and follow-up review, never a waiver of authorization/security restrictions. Red-list risk is classified by actual behavior, not a screen/report label.
+
+**Decision:** confirm roles, concise docs, full/light/red-list paths, SHA-bound verdicts, bounded reviewer fixes, setup/pilot and deferred branch cleanup as proposed with the above qualifications. MD may now decide §11B.9. This confirmation is not permission to implement, change grants, disable logins, merge or deploy. No database writes, business-row reads, function executions as reviewer, permissions or Vercel changes were made; only this README section is being committed.
+
 ## 12. Acceptance gate and draft history
 
 | Date | Contributor | Revision | Status |
