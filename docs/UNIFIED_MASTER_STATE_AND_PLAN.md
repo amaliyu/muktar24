@@ -1756,6 +1756,12 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - Gaps noticed: Umar's requests 00171–00182 pay Abubakar Suleiman Aliyu (Life Camp logistics) with no account details, against the 4 Dec rule (vendor's account, or the requester's own with a reason); 00182 is filed as production fuel with purpose "30litres of diesel" — if it is for the trucks it belongs under delivery fuel.
 - Limit: `last_login` is stamped only when the app loads, not when a phone brings an open app back to the front, so someone who keeps the app open may still be emailed. Fix later in the app: stamp it when the app comes back to the front.
 
+### Reviewer login switched off (MD 2026-12-17)
+- The Claude–ChatGPT coordination review (`docs/coordination/README.md` on `docs/ai-coordination-draft`, §11A.1, §11C, §11E) found that the `codex_reviewer` login is not read-only. Through PUBLIC grants it can use pg_net (outbound web requests; the queue and response tables). With TEMP, it can attach PUBLIC-executable SECURITY DEFINER trigger functions to its own tables and fire them with owner rights, a potential write path into business tables. Nothing used it; no active sessions at the change.
+- **DB** (`20261217153947_codex_reviewer_login_off`): `alter role codex_reviewer nologin`. The role and its grants are kept. Undo: `alter role codex_reviewer login`.
+- Re-enable only after the hardening task (README §11B.8 step 4): revoke PUBLIC execute on SECURITY DEFINER functions; `search_path` with `pg_temp` last on the role helpers; review the pg_net grants and sequence; then re-certify.
+- Also found: both assistants' Supabase connectors run as `postgres` (writable). Moving ChatGPT's to least privilege is setup step 3, pending the MD's go-ahead.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
