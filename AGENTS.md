@@ -1,8 +1,8 @@
 # AGENTS.md — standing rules for AI assistants on APCL Manager
 
-**Version 1.1 (17 Dec 2026; 1.0 was the unmerged draft reviewed on PR #212).** These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
+**Version 1.2 (17 Dec 2026; 1.0 and 1.1 were unmerged drafts reviewed on PR #212).** These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
 
-**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.1`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
+**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.2`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
 
 - **Codex** (cloud task) and a **fresh Claude chat** that cloned the repo mid-task did not load it (check-0, 17 Dec, controlled test).
 - **Claude's planning session working in a local clone** did load it, through `CLAUDE.md` (seen 17 Dec, not a controlled test).
@@ -102,11 +102,18 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - residual risk.
 
   Any later commit, or a relevant change in `main` or the database contract, cancels the verdict.
+- **Before the verdict, the reviewer:**
+  1. reads the PR body and every commit message;
+  2. reads master plan §10, plus §11 (mobile plant line, investor SPVs) and §13 (site recording) when the change touches them;
+  3. diffs against current `main` and lists every added or changed Supabase call (`.from`, `.rpc`, insert, update, upsert, delete, storage), each checked against the live database;
+  4. gives PASS, FAIL or N/A, with file:line evidence, for each §8 item and each §9 check;
+  5. reports anything else that could be a bug, a security risk or data loss, with the exact scenario.
 - **Merges:** the MD merges only the commit the verdict names. "Ready" is a technical verdict, not MD approval.
 - **Fixes by the reviewer:**
   - the reviewer may push only layout, wording or test-only fixes, after the author has handed over, then re-test and give the verdict for the new commit;
   - logic, data calls, money, role or stock changes go in the PR thread, for the author to fix;
   - if the reviewer writes them anyway, the other assistant or the MD checks them before "ready".
+- **Scope:** one task, one scope, one branch. Unrelated fixes go in their own task and PR.
 - **Commits:** the message starts with the workstream (`db:`, `docs:`, or the task id).
 - **Branches:** one writer per branch: `db/` and `task/` belong to Claude, `codex/` to Codex. `docs/coordination` is edited by one assistant at a time, after a fresh pull. Disagreements are recorded in the PR thread, not deleted.
 - **Board:** the task's owner updates `NOW.md` when its state changes.

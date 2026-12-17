@@ -5,7 +5,7 @@ States: next · doing · review · ready · done · blocked.
 
 | Task | Owner | Branch / PR | State | Next |
 | --- | --- | --- | --- | --- |
-| Setup step 2: rules file, board, superseded notes | Claude | #212 | review | ChatGPT's 4 findings addressed; ChatGPT re-review of the new head, then MD merge |
+| Setup step 2: rules file, board, superseded notes | Claude | #212 | review | second-round map fixes made (v1.2); ChatGPT re-review of the new head, then MD merge |
 | Reviewer login switched off (record) | Claude | #211 | done | merged 17 Dec; login verified off |
 | Setup step 3: ChatGPT database/Vercel access to least privilege | MD, ChatGPT | — | next | MD go-ahead |
 | Setup step 4: database hardening (red list) | Claude, ChatGPT 2nd review | — | next | MD go-ahead after step 3 |
