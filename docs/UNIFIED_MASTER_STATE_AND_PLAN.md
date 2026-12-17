@@ -3,20 +3,21 @@
 
 Repo: `amaliyu/muktar24` (PRIVATE) · Prod branch: `main` · Stack: React 18 + Vite 5 + Supabase (PostgreSQL, RLS) + Vercel
 App: APC Manager — internal ERP for Abuja Precast Concrete Limited
-**Updated: 2026-10-21 (Session 24 — Phase 7 design-lock + 7A DB applied; 7A frontend PR)**
+**Header refreshed: 2026-12-17.** The sections run to Dec 2026: since Oct, work is logged in §12 (audits) and §13 (site recording), with the **newest entries at the end of §13**. Standing rules for AI assistants: `AGENTS.md` (approved 17 Dec 2026); §6 is kept as the earlier wording. Live board: `docs/coordination/NOW.md`.
+**Last session-log entry: 2026-10-21 (Session 24 — Phase 7 design-lock + 7A DB applied; 7A frontend PR)**
 **Status: BETA. A physical/manual backup system runs in parallel — NO downtime pressure.**
-**Operating mode: SLOW AND VERIFIED — fix on a branch → test on the branch's Vercel preview AS THE AFFECTED ROLE → confirm with own eyes → MD merges → re-verify production.**
+**Operating mode: SLOW AND VERIFIED** — the steps are in `AGENTS.md` §5 and §9. *The earlier wording, "test on the branch's Vercel preview as the affected role", is retired: nobody writes through a preview (MD, 17 Dec 2026); the affected-role check is `AGENTS.md` §5.*
 
 ---
 
 ## 0. HOW THIS DOCUMENT IS USED
-- This is the master. On conflict: **live DB facts win**, then this doc.
+- This is the master for state and history. On conflict, use the order in the **Conflict resolution** line below (`AGENTS.md` §4); live DB facts still win first.
 - **Doc-ownership split:** THIS document is authoritative for **SESSION HISTORY and CURRENT STATE** — what was built when, in which PR, and where things stand.
-- **`APC_DURABLE_PROJECT_REFERENCE.md`** (held in Claude project knowledge, NOT in this repo) is authoritative for **WORKING RULES, ARCHITECTURAL CONTRACTS, and KNOWN TRAPS** — the things that don't change session to session.
-- **Conflict resolution:** on a rule or contract, the durable reference wins; on state or history, this document wins; the live database wins over both.
+- **Working rules (from 17 Dec 2026): `AGENTS.md`** in the repo root. It replaces the old author split below (MD, 17 Dec 2026; `docs/coordination/README.md` §11D). *Until 17 Dec this line read: "`APC_DURABLE_PROJECT_REFERENCE.md` (held in Claude project knowledge, NOT in this repo) is authoritative for WORKING RULES, ARCHITECTURAL CONTRACTS, and KNOWN TRAPS".*
+- **Durable reference: pending reconciliation, not retired.** Verbatim copy in `docs/coordination/sources/`; what moved where in `docs/coordination/DURABLE_REFERENCE_MAP.md`. Until the MD retires it, it applies where `AGENTS.md` is silent; where they differ, `AGENTS.md` and recorded MD decisions win. **Conflict resolution:** live database first, then recorded MD decisions, then `AGENTS.md` for rules, then this document for state and history (`AGENTS.md` §4).
 - Repo is PRIVATE. The planning chat reads the code by cloning the repo directly via git/bash with credentials (not web fetch) — this is how every PR is diffed against `main` before review. Live DB state comes from the Supabase connector. So both the code and the live database are directly readable from the planning chat.
-- Division of labour: **Claude Code writes code/SQL files & opens PRs; the MD merges. Migrations are applied from the planning chat via the Supabase connector using `apply_migration` (tracked), with before/after verification.**
-- Preview = branch code against the PRODUCTION database (one Supabase project). So test data created on a preview is REAL data and must be cleaned.
+- Division of labour: see `AGENTS.md` §2 (Claude: specs, the only database writer, review; Codex: app code; ChatGPT: read-only audits and the red-list second review; the MD merges). *The earlier split — Claude Code writes code and SQL files and opens PRs — is history.*
+- Preview = branch code against the PRODUCTION database (one Supabase project). So nobody writes through a preview (`AGENTS.md` §3, MD 17 Dec 2026).
 
 ---
 

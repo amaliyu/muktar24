@@ -1,5 +1,7 @@
 # APC Manager - Abuja Precast Concrete Operations Dashboard
 
+> **AI assistants and contributors:** read `AGENTS.md` first. Current state: `docs/UNIFIED_MASTER_STATE_AND_PLAN.md`; live board: `docs/coordination/NOW.md`.
+
 A modern React dashboard for managing precast concrete block production, orders, staff, and logistics operations.
 
 ## Getting Started

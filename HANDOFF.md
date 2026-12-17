@@ -1,5 +1,7 @@
 # Abuja Precast Manager — Handoff Document
 
+> **Superseded — history only (17 Dec 2026).** Current rules: `AGENTS.md`. Current state: `docs/UNIFIED_MASTER_STATE_AND_PLAN.md` (newest entries at the end of §13) and `docs/coordination/NOW.md`. Facts below may be out of date.
+
 > **Last updated:** 2026-08-07
 > **Repo:** `amaliyu/muktar24`
 > **Production branch:** `main` (Vercel auto-deploys from here)
