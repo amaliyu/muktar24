@@ -1766,7 +1766,7 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Decision (MD, 2026-12-17):** setup step 3 — leave ChatGPT's Supabase and Vercel connections as they are; "read-only" goes in every review instruction. Risk accepted: it still connects as `postgres`.
 - **Decision (MD, 2026-12-17):** go-ahead to apply setup step 4 after ChatGPT's red-list verdict on the spec (`docs/tasks/s4-hardening.md`, verdict at `a36c50d`, merged in #213).
 - **DB** (`20261217214421_s4_public_exec_hardening`):
-  - all 77 SECURITY DEFINER trigger functions are now executable only by `postgres` and `service_role` (26 lost PUBLIC, `anon`, `authenticated`; 14 lost `authenticated`); triggers keep firing, since EXECUTE is checked only at `CREATE TRIGGER`;
+  - the 77 `postgres`-owned SECURITY DEFINER trigger functions in `public` are now executable only by `postgres` and `service_role` (26 lost PUBLIC, `anon`, `authenticated`; 14 lost `authenticated`); triggers keep firing, since EXECUTE is checked only at `CREATE TRIGGER`;
   - `has_role`, `has_any_role`, `my_effective_roles`: no PUBLIC EXECUTE (`anon`, `authenticated`, `service_role` keep it); `search_path = public, pg_temp`;
   - functions created later by `postgres`: no PUBLIC EXECUTE anywhere; no `anon` EXECUTE in `public`.
 - **Tests** (`docs/tasks/s4-hardening.test.sql`, five rolled-back blocks, all passed on the day before applying):
@@ -1777,7 +1777,8 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Still open (platform-owned or deferred):**
   - `net` schema, functions, queue/response tables and sequence are PUBLIC-granted by `supabase_admin`; `postgres` can't revoke them. Every login role can make web requests from the database and read pending requests and their headers. **No new direct database login; `codex_reviewer` stays off.** Only Supabase can close this.
   - `cron.schedule`/`unschedule` PUBLIC EXECUTE (granted by `supabase_admin`; unusable without `cron` schema USAGE).
-  - TEMP still granted to PUBLIC; 218 SECURITY DEFINER functions' search paths lack `pg_temp` (stage 2).
+  - TEMP still granted to PUBLIC.
+  - 225 SECURITY DEFINER functions in `public` (all except the 3 helpers) still lack `pg_temp` last: 217 with a configured path without it (214 `public`, 1 `public, auth`, 2 `public, extensions`) and 8 with none. Stage 2.
 - **Final role checks** (owner MD, within 2 working days, real work only): listed in the spec's "Affected roles" table and tracked on `docs/coordination/NOW.md`.
 
 ### Dutse while production is on hold

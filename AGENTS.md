@@ -134,7 +134,7 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - a role check inside the function;
   - `revoke execute … from public, anon` and `grant … to authenticated`;
   - since 17 Dec 2026, new functions created by `postgres` get no PUBLIC EXECUTE, and none for `anon` in `public`. A function that `anon` must call needs an explicit `grant … to anon`.
-- **Trigger functions:** SECURITY DEFINER trigger functions are executable only by `postgres` and `service_role`: `revoke execute … from public, anon, authenticated`. Triggers still fire; EXECUTE is checked only when the trigger is created.
+- **Trigger functions:** app-owned SECURITY DEFINER trigger functions (owner `postgres`, schema `public`) are executable only by `postgres` and `service_role`: `revoke execute … from public, anon, authenticated`. Triggers still fire; EXECUTE is checked only when the trigger is created. Platform-owned trigger functions in other schemas (for example `storage`, owned by `supabase_storage_admin`) have their own grants: leave them alone.
 - **Role helpers:**
   - `has_any_role()` / `has_role()` cover the primary role plus active grants;
   - `get_user_role()` is the primary role only. Use it for MD-only authority, which is never delegatable.
@@ -229,7 +229,7 @@ Details are in master plan §8, §12 and §13.
 ## 12. Access, as of 17 Dec 2026
 
 - **Claude's and ChatGPT's Supabase connectors both run as `postgres`** (writable). "One database writer" is therefore a rule, not a control. **MD, 17 Dec 2026 (setup step 3):** ChatGPT's connections stay as they are; "read-only" is written into every review instruction. Risk accepted.
-- **Setup step 4 is applied** (17 Dec, migration `20261217214421`): no SECURITY DEFINER function is executable by PUBLIC, and SECURITY DEFINER trigger functions only by `postgres` and `service_role`.
+- **Setup step 4 is applied** (17 Dec, migration `20261217214421`): no SECURITY DEFINER function in any schema is executable by PUBLIC, and the 77 `postgres`-owned SECURITY DEFINER trigger functions in `public` only by `postgres` and `service_role`.
 - **Platform-owned gap:** the `net` schema (web requests from the database, the request queue with its headers, stored responses) is granted to PUBLIC by `supabase_admin`, and `postgres` can't revoke it. **So no new direct database login is created, and the `codex_reviewer` login stays off** (switched off 17 Dec, migration `20261217153947`), until Supabase removes those grants and the MD decides.
 - **Before relying on any reviewer's access**, check and record who it connects as and what it can do: role name, superuser and bypass-RLS flags, read-only or not, and grants. If it can do more than the task needs, use approved evidence instead, or remove the connection.
 - **Reviewers read the minimum the task authorises:** catalog metadata and counts or totals. They don't read personal data or individual business rows, unless the MD authorises it for that task.
