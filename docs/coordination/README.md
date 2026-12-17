@@ -895,6 +895,7 @@ Each setup step in §11B.8 still requires its own explicit MD go-ahead. No crede
 | 2026-12-17 | Claude | §11E — correction to §11A.1 trigger-function risk | Recorded |
 | 2026-12-17 | MD → Claude | Security step brought forward from §11B.8 step 3: `codex_reviewer` login switched off (`alter role … nologin`, migration `20261217153947`, record PR #211) | Applied with MD go-ahead; no active sessions; can be undone |
 | 2026-12-17 | MD → Claude | Setup step 1 started: throwaway branch `task/check-0` at `8645d7e` (test `AGENTS.md` and `CLAUDE.md` with check phrases, plus `docs/tasks/check-0.md`); never to be merged | Awaiting Codex and fresh-Claude reports |
+| 2026-12-17 | Claude (verifying) | check-0, first run. **Fresh Claude chat:** reached `8645d7e` exactly, read the other branch, no writes; did **not** auto-load `CLAUDE.md`, because it fetched the repo mid-task and wasn't started inside it. Phrases read afterwards match. **Codex:** did not run; the task started with no repository in its workspace, and cloning failed on an SSL certificate error; no writes | Claude needs an explicit "read `AGENTS.md` first" in its launch line. Codex to be re-run with the repository environment and branch selected |
 
 Before adopting the working model:
 
