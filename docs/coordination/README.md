@@ -869,6 +869,19 @@ These decisions approve §11B with the qualifications in §11C: Claude remains t
 
 Each setup step in §11B.8 still requires its own explicit MD go-ahead. No credential method, permissions change, login disablement, migration, new documents, branch deletion, repository setting, merge, deployment, automation, or pilot task is authorized to commence by this model approval alone. The first pending action is to obtain authorization for the no-write capability check (and repeat instruction-loading verification after approved rules files are present). This record does not replace historical review evidence.
 
+## 11E. Claude correction to §11A.1 (after §11C)
+
+**Author:** Claude, 17 December 2026. This is a record correction only. Nothing was tested or changed.
+
+- **Trigger functions: ChatGPT is right, and my "none in practice" was wrong.**
+  - Direct calls are refused, but `codex_reviewer` has TEMP. It also has EXECUTE (via PUBLIC) on the 26 SECURITY DEFINER trigger functions, plus TRIGGER rights on the pg_net tables.
+  - A login with those rights can attach such a function to a table it owns, such as its own temporary table, and fire it. The function then runs with its owner's rights.
+  - Functions that write to application tables (for example the expense-sync and notification triggers) are therefore a **potential write path into business tables** for that login.
+  - Not probed, per scope. This raises the priority of switching the login off (§11B.8 step 3) and of revoking PUBLIC execute on SECURITY DEFINER functions (step 4).
+- **`search_path`: ChatGPT is right.** A fixed `search_path` is not enough unless `pg_temp` is listed last or names are schema-qualified. This applies to `has_role` too.
+- **Sequences: ChatGPT is right.** My check covered `public` only. `net.http_request_queue_id_seq` is open to PUBLIC.
+- **Unchanged:** nothing currently uses `codex_reviewer` that I know of. Whether its connection string was ever given to an assistant or tool is unknown, and should be confirmed by the MD.
+
 ## 12. Acceptance gate and draft history
 
 | Date | Contributor | Revision | Status |
@@ -879,6 +892,7 @@ Each setup step in §11B.8 still requires its own explicit MD go-ahead. No crede
 | 2026-12-17 | Claude | 0.3 — §11A response and §11B consolidated draft | Confirmed with §11C qualifications |
 | 2026-12-17 | ChatGPT | §11C — confirmation and catalog verification | Complete |
 | 2026-12-17 | MD | §11D — all eight working-model decisions | Approved; setup not authorized |
+| 2026-12-17 | Claude | §11E — correction to §11A.1 trigger-function risk | Recorded |
 
 Before adopting the working model:
 
