@@ -1,15 +1,19 @@
 # AGENTS.md — standing rules for AI assistants on APCL Manager
 
-**Version 1.0 (17 Dec 2026).** These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
+**Version 1.1 (17 Dec 2026; 1.0 was the unmerged draft reviewed on PR #212).** These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
 
-**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.0`. Neither Claude nor Codex loads this file automatically in our setup (tested 17 Dec, check-0), so every task line says "Read AGENTS.md first".
+**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.1`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
+
+- **Codex** (cloud task) and a **fresh Claude chat** that cloned the repo mid-task did not load it (check-0, 17 Dec, controlled test).
+- **Claude's planning session working in a local clone** did load it, through `CLAUDE.md` (seen 17 Dec, not a controlled test).
+- Re-test every surface once this file is on `main`.
 
 ---
 
 ## 1. The project in brief
 
 - **APCL Manager** (internal name APC Manager) is the internal system of Abuja Precast Concrete Limited.
-- **Stack:** React 18 + Vite 5 + Supabase (PostgreSQL with RLS). Hosted on Vercel.
+- **Stack:** React 18 + Vite 5 + Supabase (PostgreSQL with RLS; project `kcijsspzteglqqnffokb`). Hosted on Vercel.
 - **Repo:** `amaliyu/muktar24` (private). Vercel deploys `main` automatically.
 - **One Supabase project serves production and every preview.** A preview writes to the real database.
 - **The MD is the only decision-maker.** He works from a phone, so:
@@ -75,8 +79,14 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   4. stock-ledger triggers;
   5. irreversible deletes or bulk corrections of financial or stock records.
 
-  Classify by what the change does, not by the screen's name. Only the MD may waive the second review, for an urgent production fix, and the reason and residual risk are written in the PR, with the review done afterwards.
+  Classify by what the change does, not by the screen's name. Only the MD may waive the second review, for an urgent production fix, and the reason and residual risk are written in the PR, with the review done afterwards. A waiver moves only the timing of the second review. It never waives the MD's go-ahead for the change, or any rule in §3, §7 or §12.
 - A light task that turns out to touch any of this is reclassified.
+- **Affected-role checks** (any change to roles, RLS, grants or a role's screens):
+  1. the spec names each affected role, and who checks it and when;
+  2. before applying, Claude tests each role in a rolled-back `DO` block (§7);
+  3. what that can't show (the real API and the screen) is the final role check. The MD owns it. After the merge, he or a staff member he names opens the screen in that role on production and uses it only for real work, never test records. Nobody writes through a preview;
+  4. if the spec can't name someone for a role's final check, the PR is `blocked`, not `ready`, unless the MD accepts that risk in writing in the PR. Disclosing the gap is not enough;
+  5. the task stays open on `NOW.md` until every final check is done.
 
 ## 6. Handover, verdicts and merges
 
@@ -97,6 +107,7 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - the reviewer may push only layout, wording or test-only fixes, after the author has handed over, then re-test and give the verdict for the new commit;
   - logic, data calls, money, role or stock changes go in the PR thread, for the author to fix;
   - if the reviewer writes them anyway, the other assistant or the MD checks them before "ready".
+- **Commits:** the message starts with the workstream (`db:`, `docs:`, or the task id).
 - **Branches:** one writer per branch: `db/` and `task/` belong to Claude, `codex/` to Codex. `docs/coordination` is edited by one assistant at a time, after a fresh pull. Disagreements are recorded in the PR thread, not deleted.
 - **Board:** the task's owner updates `NOW.md` when its state changes.
 
@@ -128,21 +139,33 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - ledgers move only through triggers;
   - status changes go through RPCs and guard triggers (payroll, payment requests, daily wages);
   - the app never writes balances.
-- **Verify before use:** every column and RPC signature against the live database before code uses it. Known traps: `expenses.expense_date` (not `date`); `suppliers.company_name` (not `name`); `expenses` has no text `category` column.
+- **Read master plan §10 before any database, stock or report work.** It lists the column traps and the bug patterns behind past live failures.
+- **Verify before use:** every column and RPC signature against the live database before code uses it. A restricted login may not see a table in `information_schema`; use `pg_attribute`. Known traps:
+  - `expenses.expense_date`, `supplier_transactions.transaction_date` (neither has `date`);
+  - `suppliers.company_name` (not `name`);
+  - `expenses` has no text `category` column: join `expense_categories` on `expenses.category_id`;
+  - money columns differ by table: `payments.amount_paid`/`payment_date`, `expenses.amount`/`expense_date`, `income_records.amount`/`record_date`.
+- **Guard triggers** block direct updates on approved rows. A backfill never fakes an update to re-fire a trigger: it inserts directly, mirroring the trigger's logic.
+- **Storage:** buckets are private and read through signed URLs. Switch the read path before making a bucket private. Files can't be deleted by SQL: use the Storage API.
 - **Say what the connector can't test.** The Supabase connector runs as `postgres`, which bypasses RLS and PostgREST, so real per-role API behaviour is untested. Say so in the PR.
 
 ## 8. App conventions (reviewed on every PR)
 
 - **Errors:** never swallow one. A failed load shows an error, never an empty list or ₦0.
 - **Writes and deletes:** go through `src/utils/checkedWrite.js` and `src/utils/checkedDelete.js`. A delete must confirm that a row went.
-- **Stock or quantity edits:** reverse the old movement, then apply the new one.
+- **Stock or quantity edits and deletes:** first reverse the row's original effect (its original type and quantity), then apply the new one. Never apply a difference worked out from the new values alone.
+- **Replacing rows:** never delete-then-reinsert on an RLS table unless its DELETE and INSERT policies are proven to cover the same roles and rows. Use `upsert` on a real conflict key.
+- **Inventory items:** look them up by id or exact catalogued name, never by a guessed substring.
+- **Queries:** in a PostgREST `not … in` filter, quote each UUID: `("uuid1","uuid2")`. An embed (`table:fk_col(...)`) needs a real foreign key. Check `.or()` filters with nested `and()` against live data, since a bad filter returns wrong rows without an error.
+- **Locks:** never show an edit or delete the database will reject. Screens mirror the database locks exactly.
 - **Dialogs:** no native ones (`alert`, `confirm`). Use `ConfirmDialog` (`src/components/site/siteUi.jsx`).
-- **Phone layout:** no sideways scroll at 360px; controls at least 44px tall; tables use `MobileScope` or a stacked layout.
+- **Phone layout:** no sideways scroll at 360px; controls at least 44px tall; tables use `MobileScope` (`src/components/MobileScope.jsx`) or `StackTable` (`src/components/site/siteUi.jsx`).
+- **Files:** private files open through signed URLs. Reuse the existing helper; search for it before writing one.
 - **House style:**
   - `lucide-react` icons, no emoji;
-  - no new colour literals outside the theme objects;
+  - no purple or indigo, and no new colour literals outside the theme objects;
   - statuses always carry a word.
-- **Roles:** don't change role masks (`ROLE_PAGES`, `canSee`) unless the spec says so. Money must never become visible to a role that couldn't see it before.
+- **Roles:** don't change role masks (`ROLE_PAGES`, `canSee`) unless the spec says so. Money must never become visible to a role that couldn't see it before. Delegable permissions use `hasRole()` (`src/lib/roles.js`); MD-only authority checks `userProfile.role === 'md'`.
 
 ## 9. Testing and evidence
 
@@ -150,7 +173,7 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - `npx vitest run`;
   - `npm run build` (placeholder `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are enough);
   - a merge test against current `main`;
-  - for touched screens, a 360px Playwright check with mocked Supabase data, written outside the repo, reporting sideways overflow, controls under 44px and console errors.
+  - for touched screens, a 360px Playwright check with mocked Supabase data, written outside the repo, reporting sideways overflow, controls under 44px, controls covered by a fixed element, and console errors; then a 1280px pass to confirm desktop still works.
 - **Report honestly:** what was not verified (real roles through the API, live data) is written in the PR, never implied.
 - **Production checks are read-only:** cron results, the email outbox, row counts. Never send messages or read personal data to "check".
 
@@ -159,7 +182,7 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
 Details are in master plan §8, §12 and §13.
 
 - **Payment requests:** draft (waiting for the ICO), then ICO-approved, MD-approved, funded, disbursed and closed. The same person cannot approve two steps. The expense is posted at disbursement.
-- **Accounting basis (MD, 29 Oct 2026):** revenue counts when blocks are delivered. Cash received is shown separately and never called revenue.
+- **Accounting basis (MD, 29 Oct 2026):** revenue counts when blocks are delivered (view `v_delivered_revenue`; `unvalued` rows couldn't be priced). Cash received is shown separately and never called revenue.
 - **Labour cost is recognised when the work is recorded**, by trigger. A roster paid through a payment request posts no cost of its own.
 - **Records lock once paid or approved.** The correction path is recall, or an MD undo, never a silent edit of a past day.
 - **Late entries:** anything recorded more than a day late needs a reason (at least 10 characters).
@@ -189,9 +212,15 @@ Details are in master plan §8, §12 and §13.
 - `docs/tasks/`: task specs from 17 Dec 2026.
 - `docs/codex/`: historical task specs (Oct–Nov 2026), still a record of the contracts they set.
 - `supabase/migrations/`: the record of database changes (see §7 on history before 18 Nov).
-- **Superseded, history only:** `HANDOFF.md`, `HANDOFF_SESSION_REVIEW.md`, `APP_FULL_DOC.md`, `TEST_COVERAGE_ANALYSIS.md`, and the "durable project reference" in Claude's project files.
+- **Superseded, history only:** `HANDOFF.md`, `HANDOFF_SESSION_REVIEW.md`, `APP_FULL_DOC.md`, `TEST_COVERAGE_ANALYSIS.md`.
+- **Pending reconciliation, not retired:** the durable project reference and the PR review protocol from Claude's project files.
+  - Verbatim copies: `docs/coordination/sources/`.
+  - What moved where: `docs/coordination/DURABLE_REFERENCE_MAP.md`.
+  - Until the MD retires it, the reference applies where this file is silent; where they differ, this file wins.
 
 ## 12. Access, as of 17 Dec 2026
 
 - **Claude's and ChatGPT's Supabase connectors both run as `postgres`** (writable). "One database writer" is therefore a rule, not yet a control. Moving ChatGPT to least-privilege access is setup step 3.
 - **The `codex_reviewer` login is switched off** (17 Dec, migration `20261217153947`). Through PUBLIC grants it could reach `net` and fire SECURITY DEFINER trigger functions. It stays off until the hardening in setup step 4.
+- **Before relying on any reviewer's access**, check and record who it connects as and what it can do: role name, superuser and bypass-RLS flags, read-only or not, and grants. If it can do more than the task needs, use approved evidence instead, or remove the connection.
+- **Reviewers read the minimum the task authorises:** catalog metadata and counts or totals. They don't read personal data or individual business rows, unless the MD authorises it for that task.
