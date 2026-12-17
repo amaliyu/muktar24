@@ -1,8 +1,8 @@
 # AGENTS.md — standing rules for AI assistants on APCL Manager
 
-**Version 1.2 (17 Dec 2026; 1.0 and 1.1 were unmerged drafts reviewed on PR #212).** These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
+**Version 1.3 (17 Dec 2026).** 1.0–1.2 were reviewed on PR #212; 1.3 records setup steps 3 and 4. These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
 
-**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.2`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
+**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.3`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
 
 - **Codex** (cloud task) and a **fresh Claude chat** that cloned the repo mid-task did not load it (check-0, 17 Dec, controlled test).
 - **Claude's planning session working in a local clone** did load it, through `CLAUDE.md` (seen 17 Dec, not a controlled test).
@@ -132,8 +132,9 @@ If what exists contradicts a recorded decision, raise it with the MD. Never "fix
   - parameters use the `p_` prefix;
   - SECURITY DEFINER only when needed, with `set search_path = public, pg_temp` (`pg_temp` last) or schema-qualified names;
   - a role check inside the function;
-  - `revoke execute … from public, anon` and `grant … to authenticated`.
-- **Trigger functions:** revoke PUBLIC execute as well.
+  - `revoke execute … from public, anon` and `grant … to authenticated`;
+  - since 17 Dec 2026, new functions created by `postgres` get no PUBLIC EXECUTE, and none for `anon` in `public`. A function that `anon` must call needs an explicit `grant … to anon`.
+- **Trigger functions:** app-owned SECURITY DEFINER trigger functions (owner `postgres`, schema `public`) are executable only by `postgres` and `service_role`: `revoke execute … from public, anon, authenticated`. Triggers still fire; EXECUTE is checked only when the trigger is created. Platform-owned trigger functions in other schemas (for example `storage`, owned by `supabase_storage_admin`) have their own grants: leave them alone.
 - **Role helpers:**
   - `has_any_role()` / `has_role()` cover the primary role plus active grants;
   - `get_user_role()` is the primary role only. Use it for MD-only authority, which is never delegatable.
@@ -227,7 +228,8 @@ Details are in master plan §8, §12 and §13.
 
 ## 12. Access, as of 17 Dec 2026
 
-- **Claude's and ChatGPT's Supabase connectors both run as `postgres`** (writable). "One database writer" is therefore a rule, not yet a control. Moving ChatGPT to least-privilege access is setup step 3.
-- **The `codex_reviewer` login is switched off** (17 Dec, migration `20261217153947`). Through PUBLIC grants it could reach `net` and fire SECURITY DEFINER trigger functions. It stays off until the hardening in setup step 4.
+- **Claude's and ChatGPT's Supabase connectors both run as `postgres`** (writable). "One database writer" is therefore a rule, not a control. **MD, 17 Dec 2026 (setup step 3):** ChatGPT's connections stay as they are; "read-only" is written into every review instruction. Risk accepted.
+- **Setup step 4 is applied** (17 Dec, migration `20261217214421`): no SECURITY DEFINER function in any schema is executable by PUBLIC, and the 77 `postgres`-owned SECURITY DEFINER trigger functions in `public` only by `postgres` and `service_role`.
+- **Platform-owned gap:** the `net` schema (web requests from the database, the request queue with its headers, stored responses) is granted to PUBLIC by `supabase_admin`, and `postgres` can't revoke it. **So no new direct database login is created, and the `codex_reviewer` login stays off** (switched off 17 Dec, migration `20261217153947`), until Supabase removes those grants and the MD decides.
 - **Before relying on any reviewer's access**, check and record who it connects as and what it can do: role name, superuser and bypass-RLS flags, read-only or not, and grants. If it can do more than the task needs, use approved evidence instead, or remove the connection.
 - **Reviewers read the minimum the task authorises:** catalog metadata and counts or totals. They don't read personal data or individual business rows, unless the MD authorises it for that task.
