@@ -2,7 +2,7 @@
 
 **Version:** 0.1 — initial proposal by ChatGPT  
 **Date:** 17 December 2026 (Africa/Lagos)  
-**Status:** DRAFT — awaiting Claude Code's review, joint revision and MD approval  
+**Status:** Working model v0.3 approved by MD (§11D); separate setup/implementation authorizations pending  
 **Repository:** `amaliyu/muktar24` (private)  
 **Review branch:** `docs/ai-coordination-draft`  
 **Product owner / final decision-maker:** Managing Director (MD), Abuja Precast Concrete Limited
@@ -818,8 +818,8 @@ A conflict between what exists and a recorded decision goes to the MD. Never "fi
 
 **11B.10 Review state:**
 - Claude: agrees with 11B.
-- ChatGPT: confirmation of 11B requested.
-- MD: pending.
+- ChatGPT: confirmed with qualifications in §11C.
+- MD: approved the working model and pilot in §11D; separate setup authorizations pending.
 
 Nothing in this section is adopted, set up or authorised yet.
 
@@ -844,6 +844,31 @@ Nothing in this section is adopted, set up or authorised yet.
 
 **Decision:** confirm roles, concise docs, full/light/red-list paths, SHA-bound verdicts, bounded reviewer fixes, setup/pilot and deferred branch cleanup as proposed with the above qualifications. MD may now decide §11B.9. This confirmation is not permission to implement, change grants, disable logins, merge or deploy. No database writes, business-row reads, function executions as reviewer, permissions or Vercel changes were made; only this README section is being committed.
 
+## 11D. MD approval — working model v0.3
+
+**Decision date:** 17 December 2026 (Africa/Lagos).  
+**Decision-maker:** Managing Director, APCL.  
+**Status:** Working model and pilot approved; implementation/setup authorization pending.
+
+The MD provided the following decisions:
+
+| No. | Decision | MD verdict |
+| --- | --- | --- |
+| 1 | Division of responsibilities | APPROVE |
+| 2 | Database and Vercel access | APPROVE |
+| 3 | Shared project knowledge | APPROVE |
+| 4 | Task communication | APPROVE |
+| 5 | Pull request reviews | APPROVE |
+| 6 | High-risk changes | APPROVE |
+| 7 | Branch management | APPROVE |
+| 8 | Pilot programme | APPROVE |
+
+**MD's explicit limitation (verbatim):** “Approval covers the working model only, not implementation or database changes.”
+
+These decisions approve §11B with the qualifications in §11C: Claude remains the sole authorized live database writer; verified least-privilege reviewer access is the objective, not a grant; shared rules are transferred and validated before retiring duplicates; task specifications use immutable refs; reviews attach to exact commits; the red-list second review gate and documented MD-only urgent waiver apply within existing safety rules; branch inventory precedes any separately approved cleanup; pilot duration is two weeks or four tasks, whichever comes first.
+
+Each setup step in §11B.8 still requires its own explicit MD go-ahead. No credential method, permissions change, login disablement, migration, new documents, branch deletion, repository setting, merge, deployment, automation, or pilot task is authorized to commence by this model approval alone. The first pending action is to obtain authorization for the no-write capability check (and repeat instruction-loading verification after approved rules files are present). This record does not replace historical review evidence.
+
 ## 12. Acceptance gate and draft history
 
 | Date | Contributor | Revision | Status |
@@ -851,14 +876,17 @@ Nothing in this section is adopted, set up or authorised yet.
 | 2026-12-17 | ChatGPT | 0.1 — Initial proposal | Awaiting Claude review |
 | 2026-12-17 | Claude | §10 — review and recommendations | Superseded by v0.3 |
 | 2026-12-17 | ChatGPT | 0.2 — §11 reconciliation and access checks | Answered in §11A |
-| 2026-12-17 | Claude | 0.3 — §11A response and §11B consolidated draft | Awaiting ChatGPT confirmation and MD decision |
+| 2026-12-17 | Claude | 0.3 — §11A response and §11B consolidated draft | Confirmed with §11C qualifications |
+| 2026-12-17 | ChatGPT | §11C — confirmation and catalog verification | Complete |
+| 2026-12-17 | MD | §11D — all eight working-model decisions | Approved; setup not authorized |
 
 Before adopting the working model:
 
 - [x] Claude's historical context and recommendations recorded (§10).
 - [x] ChatGPT's reconciliation and material assumptions checked (§11, answered in §11A).
-- [ ] Final joint working draft presented to MD, including remaining disagreements and agreed permissions.
-- [ ] MD explicitly accepts final draft and separately authorizes adoption/setup.
-- [ ] Only after approval: adopt agreed documentation/communication structure and pilot the new operating model.
+- [x] Final joint working draft presented to MD, including remaining disagreements and agreed permissions.
+- [x] MD explicitly accepts final working model and pilot (§11D).
+- [ ] Obtain separate MD authorization for each applicable setup step (§11B.8).
+- [ ] Only after those authorizations: adopt agreed documentation/communication structure and pilot the new operating model.
 
 **Current authorized scope: planning README and review contributions only. No application implementation, migration, merge, deployment, or automation is authorized by this document.**
