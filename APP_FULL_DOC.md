@@ -1,5 +1,7 @@
 # Abuja Precast Concrete Manager — Project Knowledge Document
 
+> **Superseded — history only (17 Dec 2026).** Current rules: `AGENTS.md`. Current state: `docs/UNIFIED_MASTER_STATE_AND_PLAN.md` (newest entries at the end of §13) and `docs/coordination/NOW.md`. Facts below may be out of date.
+
 > **Last updated:** 2026-07-11 (main tip `91641eeb`)
 > **Stack:** React 18.3.1 · Vite 5.2.0 · Supabase (PostgreSQL + Auth + RLS + Storage)
 > **Repo:** `amaliyu/muktar24`

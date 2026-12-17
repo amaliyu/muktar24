@@ -3,7 +3,8 @@
 
 Repo: `amaliyu/muktar24` (PRIVATE) · Prod branch: `main` · Stack: React 18 + Vite 5 + Supabase (PostgreSQL, RLS) + Vercel
 App: APC Manager — internal ERP for Abuja Precast Concrete Limited
-**Updated: 2026-10-21 (Session 24 — Phase 7 design-lock + 7A DB applied; 7A frontend PR)**
+**Header refreshed: 2026-12-17.** The sections run to Dec 2026: since Oct, work is logged in §12 (audits) and §13 (site recording), with the **newest entries at the end of §13**. Standing rules for AI assistants: `AGENTS.md` (approved 17 Dec 2026); §6 is kept as the earlier wording. Live board: `docs/coordination/NOW.md`.
+**Last session-log entry: 2026-10-21 (Session 24 — Phase 7 design-lock + 7A DB applied; 7A frontend PR)**
 **Status: BETA. A physical/manual backup system runs in parallel — NO downtime pressure.**
 **Operating mode: SLOW AND VERIFIED — fix on a branch → test on the branch's Vercel preview AS THE AFFECTED ROLE → confirm with own eyes → MD merges → re-verify production.**
 

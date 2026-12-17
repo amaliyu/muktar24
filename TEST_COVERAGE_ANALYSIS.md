@@ -1,5 +1,7 @@
 # Test Coverage Analysis & Improvement Plan
 
+> **Superseded — history only (17 Dec 2026).** Current rules: `AGENTS.md`. Current state: `docs/UNIFIED_MASTER_STATE_AND_PLAN.md` (newest entries at the end of §13) and `docs/coordination/NOW.md`. Facts below may be out of date.
+
 ## Current State
 
 The codebase is a **monolithic React component** with no existing tests. All logic is contained in `src/App.jsx`:
