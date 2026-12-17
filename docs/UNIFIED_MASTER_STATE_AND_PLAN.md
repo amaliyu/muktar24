@@ -1762,6 +1762,24 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - Re-enable only after the hardening task (README §11B.8 step 4): revoke PUBLIC execute on SECURITY DEFINER functions; `search_path` with `pg_temp` last on the role helpers; review the pg_net grants and sequence; then re-certify.
 - Also found: both assistants' Supabase connectors run as `postgres` (writable). Moving ChatGPT's to least privilege is setup step 3, pending the MD's go-ahead.
 
+### Default database exposure closed — setup step 4 (MD 2026-12-17)
+- **Decision (MD, 2026-12-17):** setup step 3 — leave ChatGPT's Supabase and Vercel connections as they are; "read-only" goes in every review instruction. Risk accepted: it still connects as `postgres`.
+- **Decision (MD, 2026-12-17):** go-ahead to apply setup step 4 after ChatGPT's red-list verdict on the spec (`docs/tasks/s4-hardening.md`, verdict at `a36c50d`, merged in #213).
+- **DB** (`20261217214421_s4_public_exec_hardening`):
+  - all 77 SECURITY DEFINER trigger functions are now executable only by `postgres` and `service_role` (26 lost PUBLIC, `anon`, `authenticated`; 14 lost `authenticated`); triggers keep firing, since EXECUTE is checked only at `CREATE TRIGGER`;
+  - `has_role`, `has_any_role`, `my_effective_roles`: no PUBLIC EXECUTE (`anon`, `authenticated`, `service_role` keep it); `search_path = public, pg_temp`;
+  - functions created later by `postgres`: no PUBLIC EXECUTE anywhere; no `anon` EXECUTE in `public`.
+- **Tests** (`docs/tasks/s4-hardening.test.sql`, five rolled-back blocks, all passed on the day before applying):
+  - before, `authenticated` could attach group A and B functions to its own temp table; after, `authenticated` and `anon` are refused;
+  - helper results identical for all 26 users and `anon`; RLS read results identical on 126 tables for 13 identities;
+  - the undo (`docs/tasks/s4-hardening.undo.sql`) restores all 43 functions exactly.
+- **Live after applying:** no SECURITY DEFINER function executable by PUBLIC; `anon` executes 3 (the helpers); `authenticated` 105. Repo file md5 `1f6d7233c8945702167d618968d2ef2f` = live `statements[1]`.
+- **Still open (platform-owned or deferred):**
+  - `net` schema, functions, queue/response tables and sequence are PUBLIC-granted by `supabase_admin`; `postgres` can't revoke them. Every login role can make web requests from the database and read pending requests and their headers. **No new direct database login; `codex_reviewer` stays off.** Only Supabase can close this.
+  - `cron.schedule`/`unschedule` PUBLIC EXECUTE (granted by `supabase_admin`; unusable without `cron` schema USAGE).
+  - TEMP still granted to PUBLIC; 218 SECURITY DEFINER functions' search paths lack `pg_temp` (stage 2).
+- **Final role checks** (owner MD, within 2 working days, real work only): listed in the spec's "Affected roles" table and tracked on `docs/coordination/NOW.md`.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
