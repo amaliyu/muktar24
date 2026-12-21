@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_RC } from '../lib/company';
 
 export async function generateInventoryReportPDF(items, movements, { from, to } = {}) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -22,7 +23,7 @@ export async function generateInventoryReportPDF(items, movements, { from, to } 
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE', ml + 33, 14);
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 19);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 19);
 
   doc.setFontSize(20); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('INVENTORY REPORT', mr, 15, { align: 'right' });
@@ -142,7 +143,7 @@ export async function generateInventoryReportPDF(items, movements, { from, to } 
     const footY = doc.internal.pageSize.getHeight() - 10;
     doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(ml, footY - 4, mr, footY - 4);
     doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(120);
-    doc.text('ABUJA PRECAST CONCRETE LIMITED · 1, Dutse Alhaji, Off Bwari Expressway, Abuja', W / 2, footY - 1, { align: 'center' });
+    doc.text(`${COMPANY_NAME_CAPS} · ${COMPANY_ADDRESS_SHORT}`, W / 2, footY - 1, { align: 'center' });
     doc.text(`Page ${i} of ${pageCount}`, mr, footY - 1, { align: 'right' });
   }
 

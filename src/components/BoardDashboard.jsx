@@ -11,6 +11,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { Clock, TrendingDown, TrendingUp } from 'lucide-react'
 import { Ico, IconText } from './Ico'
+import { COMPANY_NAME_CAPS } from '../lib/company'
 
 // ── Theme ─────────────────────────────────────────────────────────────
 const theme = {
@@ -364,7 +365,7 @@ function BoardDashboardContent({ userProfile }) {
     // Company header
     doc.setFontSize(16)
     doc.setTextColor(245, 166, 35)
-    doc.text('ABUJA PRECAST CONCRETE LIMITED', pageW / 2, y, { align: 'center' })
+    doc.text(COMPANY_NAME_CAPS, pageW / 2, y, { align: 'center' })
     y += 7
 
     doc.setFontSize(11)

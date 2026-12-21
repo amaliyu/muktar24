@@ -9,6 +9,7 @@ import { hasRole } from '../lib/roles'
 import { fmtDate, ConfirmDialog } from './site/siteUi'
 import { AlertTriangle, CheckCircle2, Download, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { Ico, IconText, IconButton } from './Ico'
+import { COMPANY_RC, COMPANY_ADDRESS_SHORT, COMPANY_NAME_CAPS } from '../lib/company'
 
 const theme = {
   bg: '#0f1117', surface: '#1a1d27', card: '#21263a', border: '#2e3452',
@@ -54,9 +55,9 @@ async function addPdfHeader(doc, title, subtitle) {
     doc.addImage(b64, 'PNG', ml, 8, 28, 14)
   } catch { /* no logo */ }
   doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(20)
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 32, 13)
+  doc.text(COMPANY_NAME_CAPS, ml + 32, 13)
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80)
-  doc.text('RC: 1838184  |  No. 1, Off Bwari Road, Abuja', ml + 32, 19)
+  doc.text(`RC: ${COMPANY_RC}  |  ${COMPANY_ADDRESS_SHORT}`, ml + 32, 19)
   doc.setFontSize(13); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35)
   doc.text(title, mr, 13, { align: 'right' })
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80)

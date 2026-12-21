@@ -1,6 +1,7 @@
 import { statementRows } from './customerStatement'
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_ADDRESS, COMPANY_ADDRESS_SHORT, contactLine, COMPANY_RC, COMPANY_NAME_CAPS } from '../lib/company';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -41,13 +42,13 @@ export async function generateStatementPDF(customer, orders, waybills, fromDate,
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(20);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 33, 13);
+  doc.text(COMPANY_NAME_CAPS, ml + 33, 13);
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 18);
-  doc.text('1, Dutse Alhaji, Behind Tipper Garage, Off Bwari Expressway, Abuja.', ml + 33, 22);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 18);
+  doc.text(COMPANY_ADDRESS_SHORT, ml + 33, 22);
 
   // Right: title
   doc.setFontSize(15);
@@ -224,11 +225,11 @@ export async function generateStatementPDF(customer, orders, waybills, fromDate,
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(140);
   doc.text(
-    '1, Dutse Alhaji, Behind Tipper Garage, Beside Istanbul Quarry, Off Bwari Expressway, Bmuko Village, Abuja, Nigeria.',
+    COMPANY_ADDRESS,
     W / 2, footerY + 1, { align: 'center' }
   );
   doc.text(
-    'Tel: 09055541433, 07030647949   |   Email: iabujaprecast@gmail.com',
+    contactLine(),
     W / 2, footerY + 6, { align: 'center' }
   );
 

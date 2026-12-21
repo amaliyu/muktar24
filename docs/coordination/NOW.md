@@ -1,6 +1,6 @@
 # NOW — APCL Manager board
 
-Updated 17 Dec 2026 by Claude. One screen only; details live in the PRs. The owner updates a row when its state changes.
+Updated 21 Dec 2026 by Claude. One screen only; details live in the PRs. The owner updates a row when its state changes.
 States: next · doing · review · ready · done · blocked.
 
 | Task | Owner | Branch / PR | State | Next |
@@ -15,4 +15,5 @@ States: next · doing · review · ready · done · blocked.
 | Delete throwaway branch `task/check-0` | MD | — | next | after step 2 merges |
 | Retire the durable reference (pending reconciliation) | ChatGPT, then MD | — | next | ChatGPT checks `DURABLE_REFERENCE_MAP.md` against `sources/`; "still applies" rows moved or dropped; MD agrees |
 | Kado site manager couldn't reach the app (since 9 Dec) | MD | — | blocked | confirm whether it's resolved; fix proposed: own app address |
+| b31: official contact details on every PDF and screen (light) | Claude (fallback build, MD 21 Dec), ChatGPT (review) | `claude/b31-official-contacts` | review | Codex had no repo checkout twice (21 Dec), so Claude built it; ChatGPT reviews; MD merges |
 | Old Dutse approvals sheet (84 items) | ICO | — | doing | marks paid / not paid; then Claude records them |

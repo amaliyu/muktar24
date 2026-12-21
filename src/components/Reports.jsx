@@ -17,6 +17,7 @@ import { siteName } from '../services/sites'
 import { Z } from '../lib/zIndex'
 import { CheckCircle2, ChevronDown, ChevronUp, Download, Lock, X } from 'lucide-react'
 import { Ico, IconText, IconButton } from './Ico'
+import { COMPANY_NAME, COMPANY_ADDRESS_SHORT, COMPANY_PHONES, COMPANY_EMAIL } from '../lib/company'
 
 // ── THEME ────────────────────────────────────────────────────
 const theme = {
@@ -40,10 +41,10 @@ const fmtDate = d => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit
 const today = todayLagos
 
 const COMPANY = {
-  name: 'Abuja Precast Concrete Limited',
-  address: '1, Dutse Alhaji, Behind Tipper Garage, Off Bwari Expressway, Abuja',
-  phone: '+234 905 554 4433',
-  email: 'abujaprecastconcreteltd@gmail.com',
+  name: COMPANY_NAME,
+  address: COMPANY_ADDRESS_SHORT,
+  phone: COMPANY_PHONES[0],
+  email: COMPANY_EMAIL,
 }
 
 // ── CATEGORY COLOURS ─────────────────────────────────────────
