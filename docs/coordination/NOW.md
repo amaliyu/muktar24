@@ -1,6 +1,6 @@
 # NOW — APCL Manager board
 
-Updated 17 Dec 2026 by Claude. One screen only; details live in the PRs. The owner updates a row when its state changes.
+Updated 21 Dec 2026 by Claude. One screen only; details live in the PRs. The owner updates a row when its state changes.
 States: next · doing · review · ready · done · blocked.
 
 | Task | Owner | Branch / PR | State | Next |
@@ -15,4 +15,5 @@ States: next · doing · review · ready · done · blocked.
 | Delete throwaway branch `task/check-0` | MD | — | next | after step 2 merges |
 | Retire the durable reference (pending reconciliation) | ChatGPT, then MD | — | next | ChatGPT checks `DURABLE_REFERENCE_MAP.md` against `sources/`; "still applies" rows moved or dropped; MD agrees |
 | Kado site manager couldn't reach the app (since 9 Dec) | MD | — | blocked | confirm whether it's resolved; fix proposed: own app address |
+| b30: invoices for client-funded costs (Bilaad delivery ₦744,042.02 first) — red list | Claude (spec, DB), Codex (app), ChatGPT 2nd review | `task/b30` | review | ChatGPT second review of the spec; then MD decisions D1–D4 and go-ahead. Nothing applied |
 | Old Dutse approvals sheet (84 items) | ICO | — | doing | marks paid / not paid; then Claude records them |
