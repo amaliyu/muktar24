@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_ADDRESS, contactLine } from '../lib/company';
+import { COMPANY_ADDRESS, contactLine, COMPANY_RC } from '../lib/company';
 
 /**
  * payment       — { id, amount_paid, payment_date }
@@ -37,7 +37,7 @@ export async function generatePaymentReceiptPDF({ payment, customer, invoiceNumb
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE', ml + 33, 14);
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 19);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 19);
 
   doc.setFontSize(22); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('PAYMENT RECEIPT', mr, 15, { align: 'right' });

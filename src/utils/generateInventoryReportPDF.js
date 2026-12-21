@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT } from '../lib/company';
+import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_RC } from '../lib/company';
 
 export async function generateInventoryReportPDF(items, movements, { from, to } = {}) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -23,7 +23,7 @@ export async function generateInventoryReportPDF(items, movements, { from, to } 
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE', ml + 33, 14);
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 19);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 19);
 
   doc.setFontSize(20); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('INVENTORY REPORT', mr, 15, { align: 'right' });

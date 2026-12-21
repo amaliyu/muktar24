@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_RC, COMPANY_ADDRESS_SHORT } from '../lib/company';
+import { COMPANY_RC, COMPANY_ADDRESS_SHORT, COMPANY_NAME_CAPS } from '../lib/company';
 
 const N = (n) => `N${Number(n || 0).toLocaleString()}`;
 function fmtDate(d) {
@@ -25,7 +25,7 @@ export async function generatePayrollPDF(run, lines) {
 
   // Header
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 32, 13);
+  doc.text(COMPANY_NAME_CAPS, ml + 32, 13);
   doc.setFontSize(8.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
   doc.text(`RC: ${COMPANY_RC}  |  ${COMPANY_ADDRESS_SHORT}`, ml + 32, 18);
 

@@ -2,6 +2,7 @@
 // written: every PDF and screen imports them from here (task b31).
 export const COMPANY_NAME = 'Abuja Precast Concrete Limited'
 export const COMPANY_NAME_CAPS = 'ABUJA PRECAST CONCRETE LIMITED'
+export const COMPANY_NAME_SHORT = 'ABUJA PRECAST CONCRETE LTD'
 export const COMPANY_RC = '1838184'
 export const COMPANY_ADDRESS = 'No 1 Bmoko Village Road, off Tipper Garage, beside Istanbul Quarry, Dutse, Bwari Expressway, Abuja, FCT'
 export const COMPANY_ADDRESS_SHORT = 'No 1 Bmoko Village Road, Dutse, Bwari Expressway, Abuja'

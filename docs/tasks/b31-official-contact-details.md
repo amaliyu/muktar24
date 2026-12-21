@@ -12,7 +12,7 @@
 
 | Field | Value |
 | --- | --- |
-| Company | Abuja Precast Concrete Limited (short: ABUJA PRECAST CONCRETE LTD) |
+| Company | Abuja Precast Concrete Limited (caps: ABUJA PRECAST CONCRETE LIMITED; short: ABUJA PRECAST CONCRETE LTD) |
 | RC | 1838184 |
 | Address (full) | No 1 Bmoko Village Road, off Tipper Garage, beside Istanbul Quarry, Dutse, Bwari Expressway, Abuja, FCT |
 | Address (short, for tight headers) | No 1 Bmoko Village Road, Dutse, Bwari Expressway, Abuja |
@@ -34,7 +34,11 @@ These are the company's published business contacts, not personal data.
    - `src/components/`: `Reports.jsx` (the company object), `Labour.jsx` (PDF header), `LoginScreen.jsx` (footer address);
    - `src/App.jsx`: the two PDF footers (about lines 4604 and 4830) and the contact card (about lines 11813–11815).
 
-   Run `grep -rn -E "gmail|09055541433|07030647949|Dutse Alhaji|Bmuko" src` at the end. It must return nothing except the new module (a match on the module's own values is fine).
+   At the end, run the grep on production source only, with tests excluded:
+
+   `grep -rn -E "gmail|09055541433|07030647949|Dutse Alhaji|Bmuko|1838184|'ABUJA PRECAST CONCRETE (LIMITED|LTD)'" src --include=*.js --include=*.jsx | grep -v -E "\.test\.|src/lib/company\.js"`
+
+   It must return only the bank *account name* in the invoice PAYMENT DETAILS block, which is out of scope. Tests are allowed to contain the legacy strings, as values that must not be printed.
 3. Keep every layout as it is. Where a long line no longer fits its slot, use the short address or wrap it with `splitTextToSize`. Never shrink the font below the size already used there.
 
 ## Out of scope / do not touch
@@ -49,7 +53,8 @@ These are the company's published business contacts, not personal data.
 - `src/lib/company.test.js`: the module exports exactly the values above.
 - A vitest that renders the invoice, receipt and statement PDFs with the existing jsPDF mock (as in `generateInvoicePDF.test.js`). Their text contains `info@abujaprecast.com` and `+234 905 554 4433`, and doesn't contain `gmail` or `09055541433`.
 - Existing tests still pass: `npx vitest run`, `npm run build`.
-- **PDF check:** render the invoice, receipt and waybill to images with mocked data, and confirm the footer text isn't cut off or overlapping. Attach the images to the PR.
+- **PDF check:** render the invoice, receipt and waybill to images with mocked data, and confirm the footer text isn't cut off or overlapping. Evidence goes in `docs/tasks/b31-evidence/`.
+- **Screens:** 360px and 1280px checks of the login footer and the sidebar contact card (AGENTS.md §9). The sidebar uses the short address to keep the menu's space on phones.
 
 ## Gates
 

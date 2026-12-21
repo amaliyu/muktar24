@@ -1,4 +1,5 @@
 import { lagosToday } from './lateEntry'
+import { COMPANY_NAME_SHORT } from '../lib/company'
 
 export const tomorrowLagos = () => {
   const date = new Date(lagosToday() + 'T00:00:00Z')
@@ -19,7 +20,7 @@ const dateText = (value, options) => value ? new Intl.DateTimeFormat('en-GB', {
 export function requisitionText(req, site, lines) {
   const materials = [...lines].sort((a, b) => Object.keys(MATERIALS).indexOf(a.material) - Object.keys(MATERIALS).indexOf(b.material))
   return [
-    'ABUJA PRECAST CONCRETE LTD', 'Material Requisition ' + req.reference, 'Site: ' + site,
+    COMPANY_NAME_SHORT, 'Material Requisition ' + req.reference, 'Site: ' + site,
     'Blocks: ' + blockMix(req) + ' = ' + number(req.qty_total),
     'Needed by: ' + dateText(req.needed_by, { weekday: 'short', year: 'numeric' }), '',
     ...materials.filter(line => Number(line.qty_requested) > 0).map(line =>

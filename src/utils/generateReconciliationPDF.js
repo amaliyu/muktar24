@@ -26,7 +26,7 @@ export async function generateReconciliationPDF({ account, period, system, bank,
   } catch { /* no logo */ }
 
   doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 31, 13);
+  doc.text(COMPANY_NAME_CAPS, ml + 31, 13);
   doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
   doc.text(`RC: ${COMPANY_RC}  ·  ${COMPANY_ADDRESS_SHORT}`, ml + 31, 18);
 

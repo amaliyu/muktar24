@@ -1,7 +1,7 @@
 import { PROFORMA_DISCLAIMER } from './proforma'
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_ADDRESS, contactLine } from '../lib/company';
+import { COMPANY_ADDRESS, contactLine, COMPANY_RC } from '../lib/company';
 
 // invoiceData: { invoice_number, issued_date, due_date, items:[{description,quantity,unit_price}],
 //                delivery_cost, include_vat, discount }
@@ -49,7 +49,7 @@ export async function generateInvoicePDF(invoiceData, customer) {
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE', ml + 33, 14);
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 19);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 19);
 
   doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.setFontSize(isCancelled ? 9 : isProforma ? 15 : 22);

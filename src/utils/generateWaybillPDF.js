@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_NAME, COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_PHONE_TEXT, COMPANY_EMAIL } from '../lib/company';
+import { COMPANY_NAME, COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_PHONE_TEXT, COMPANY_EMAIL, COMPANY_RC } from '../lib/company';
 
 export async function generateWaybillPDF(waybill) {
   // waybill: { waybill_number, date, customer_name, customer_location,
@@ -26,7 +26,7 @@ export async function generateWaybillPDF(waybill) {
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE', ml + 33, 14);
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 19);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 19);
 
   doc.setFontSize(22); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('WAYBILL', mr, 14, { align: 'right' });

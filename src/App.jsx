@@ -118,7 +118,7 @@ import { defaultMachineId, resolveMachine } from './utils/productionMachine'
 import MobileScope, { revealOnPhone } from './components/MobileScope'
 import { ConfirmDialog, fmtDate, fmtDay, fmtDateTime, StackTable } from './components/site/siteUi'
 import { deleteWhere } from './utils/checkedDelete'
-import { COMPANY_ADDRESS, COMPANY_ADDRESS_SHORT, COMPANY_PHONES, COMPANY_PHONE_TEXT, COMPANY_EMAIL } from './lib/company';
+import { COMPANY_ADDRESS_SHORT, COMPANY_PHONES, COMPANY_PHONE_TEXT, COMPANY_EMAIL } from './lib/company';
 
 const theme = {
   bg: "#0f1117", surface: "#1a1d27", card: "#21263a", border: "#2e3452",
@@ -11811,7 +11811,7 @@ export default function App() {
         <div style={{ padding: "14px 20px", borderTop: `1px solid ${theme.border}`, fontSize: "11px", color: theme.textMuted, lineHeight: "1.7" }}>
           <div style={{ fontWeight: "700", color: theme.text, fontSize: "12px", marginBottom: "2px" }}>{userProfile?.full_name || 'User'}</div>
           <div style={{ color: theme.accent, fontSize: "11px", marginBottom: "6px" }}>{APP_ROLES.find(r => r.id === role)?.label || role} {(isBoard || isICO) ? '· View Only' : ''}</div>
-          <div style={{ display: "flex", gap: "8px" }}><Ico icon={MapPin} style={{ marginTop: "3px" }} /><span>{COMPANY_ADDRESS}</span></div>
+          <div style={{ display: "flex", gap: "8px" }}><Ico icon={MapPin} style={{ marginTop: "3px" }} /><span>{COMPANY_ADDRESS_SHORT}</span></div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}><Ico icon={Phone} /><span>{COMPANY_PHONE_TEXT}</span></div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", wordBreak: "break-all" }}><Ico icon={Mail} /><span>{COMPANY_EMAIL}</span></div>
           <div style={{ display:"flex", gap:"8px", marginTop:"10px" }}>

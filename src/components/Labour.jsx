@@ -19,7 +19,7 @@ import * as XLSX from 'xlsx'
 import { Z } from '../lib/zIndex'
 import { ArrowLeft, Check, Lock, X } from 'lucide-react'
 import { Ico, IconText, IconButton } from './Ico'
-import { COMPANY_ADDRESS_SHORT } from '../lib/company'
+import { COMPANY_ADDRESS_SHORT, COMPANY_NAME_CAPS } from '../lib/company'
 
 const theme = {
   bg: '#0f1117', surface: '#1a1d27', card: '#21263a', border: '#2e3452',
@@ -1229,7 +1229,7 @@ export function generatePayrollPDF(payrollType, weekEnding, workers, totalAmount
   const doc = new jsPDF()
   doc.setFontSize(14)
   doc.setFont('helvetica', 'bold')
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', 105, 18, { align: 'center' })
+  doc.text(COMPANY_NAME_CAPS, 105, 18, { align: 'center' })
   doc.setFontSize(9)
   doc.setFont('helvetica', 'normal')
   doc.text(COMPANY_ADDRESS_SHORT, 105, 25, { align: 'center' })

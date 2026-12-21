@@ -1,7 +1,7 @@
 import { statementRows } from './customerStatement'
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { COMPANY_ADDRESS, COMPANY_ADDRESS_SHORT, contactLine } from '../lib/company';
+import { COMPANY_ADDRESS, COMPANY_ADDRESS_SHORT, contactLine, COMPANY_RC, COMPANY_NAME_CAPS } from '../lib/company';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -42,12 +42,12 @@ export async function generateStatementPDF(customer, orders, waybills, fromDate,
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(20);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 33, 13);
+  doc.text(COMPANY_NAME_CAPS, ml + 33, 13);
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(80);
-  doc.text('RC: 1838184', ml + 33, 18);
+  doc.text(`RC: ${COMPANY_RC}`, ml + 33, 18);
   doc.text(COMPANY_ADDRESS_SHORT, ml + 33, 22);
 
   // Right: title

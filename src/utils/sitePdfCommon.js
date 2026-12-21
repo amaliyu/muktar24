@@ -1,5 +1,5 @@
 import autoTable from 'jspdf-autotable'
-import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT } from '../lib/company'
+import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_RC } from '../lib/company'
 
 // Shared branding for the Phase 7B-2 site PDFs — the same header (logo, name,
 // RC number, orange title) and footer as the existing generate*PDF.js reports.
@@ -23,7 +23,7 @@ export async function drawHeader(doc, title, subtitleLines = []) {
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20)
   doc.text('ABUJA PRECAST CONCRETE', ML + 33, 14)
   doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.setTextColor(80)
-  doc.text('RC: 1838184', ML + 33, 19)
+  doc.text(`RC: ${COMPANY_RC}`, ML + 33, 19)
 
   // Shrink the title to fit the space right of the company name.
   doc.setFontSize(12); doc.setFont('helvetica', 'bold')
