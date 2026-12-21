@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_NAME, COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT, COMPANY_PHONE_TEXT, COMPANY_EMAIL } from '../lib/company';
 
 export async function generateWaybillPDF(waybill) {
   // waybill: { waybill_number, date, customer_name, customer_location,
@@ -128,7 +129,7 @@ export async function generateWaybillPDF(waybill) {
   doc.text('IMPORTANT:', ml, y);
   doc.setFont('helvetica', 'normal'); doc.setTextColor(100);
   const notice = 'Please count and verify all blocks before signing. Any shortage or damage must be noted on this waybill. ' +
-    'This signed waybill serves as proof of delivery. Return signed copy to: Abuja Precast Concrete Limited, 1 Dutse Alhaji, Abuja.';
+    `This signed waybill serves as proof of delivery. Return signed copy to: ${COMPANY_NAME}, ${COMPANY_ADDRESS_SHORT}.`;
   const noticeLines = doc.splitTextToSize(notice, W - 28);
   doc.text(noticeLines, ml, y + 4);
 
@@ -136,7 +137,7 @@ export async function generateWaybillPDF(waybill) {
   const footY = doc.internal.pageSize.getHeight() - 10;
   doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(ml, footY - 4, mr, footY - 4);
   doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(120);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED · Tel: 09055541433, 07030647949 · iabujaprecast@gmail.com', W / 2, footY - 1, { align: 'center' });
+  doc.text(`${COMPANY_NAME_CAPS} · Tel: ${COMPANY_PHONE_TEXT} · ${COMPANY_EMAIL}`, W / 2, footY - 1, { align: 'center' });
 
   doc.save(`${waybill.waybill_number || 'waybill'}.pdf`);
 }

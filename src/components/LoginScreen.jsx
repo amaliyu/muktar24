@@ -3,6 +3,7 @@ import { authService } from '../services/authService'
 import { supabase } from '../lib/supabase'
 import { checkProfileAccess } from '../lib/profileAccess'
 import { Z } from '../lib/zIndex'
+import { COMPANY_ADDRESS } from '../lib/company'
 
 const theme = {
   bg: '#0f1117',
@@ -323,7 +324,7 @@ export default function LoginScreen({ onLogin, initialError }) {
         <div style={{ fontWeight: '600', color: theme.text + 'aa', marginBottom: '2px' }}>
           Abuja Precast Concrete Limited
         </div>
-        <div>1, Dutse Alhaji, Behind Tipper Garage, Off Bwari Expressway, Abuja, Nigeria</div>
+        <div>{COMPANY_ADDRESS}</div>
         <div style={{ marginTop: '10px', fontSize: '11px', color: theme.textMuted + '88' }}>
           &copy; {new Date().getFullYear()} All rights reserved
         </div>

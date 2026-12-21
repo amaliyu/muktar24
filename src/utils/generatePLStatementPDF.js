@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_NAME_CAPS, COMPANY_PHONE_TEXT, COMPANY_EMAIL, COMPANY_RC, COMPANY_ADDRESS_SHORT } from '../lib/company';
 
 function fmtDate(d) {
   if (!d) return '—';
@@ -27,7 +28,7 @@ export async function generatePLStatementPDF({ fromDate, toDate, payments, incom
   doc.setFontSize(11); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 31, 13);
   doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184  ·  1, Dutse Alhaji, Off Bwari Expressway, Abuja', ml + 31, 18);
+  doc.text(`RC: ${COMPANY_RC}  ·  ${COMPANY_ADDRESS_SHORT}`, ml + 31, 18);
 
   doc.setFontSize(15); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('PROFIT & LOSS STATEMENT', mr, 13, { align: 'right' });
@@ -137,7 +138,7 @@ export async function generatePLStatementPDF({ fromDate, toDate, payments, incom
   const footY = doc.internal.pageSize.getHeight() - 10;
   doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(ml, footY - 3, mr, footY - 3);
   doc.setFontSize(7); doc.setFont('helvetica', 'normal'); doc.setTextColor(130);
-  doc.text('ABUJA PRECAST CONCRETE LIMITED  ·  Tel: 09055541433, 07030647949  ·  iabujaprecast@gmail.com', W / 2, footY + 1, { align: 'center' });
+  doc.text(`${COMPANY_NAME_CAPS}  ·  Tel: ${COMPANY_PHONE_TEXT}  ·  ${COMPANY_EMAIL}`, W / 2, footY + 1, { align: 'center' });
 
   const d = new Date().toISOString().split('T')[0];
   doc.save(`PL_Statement_${d}.pdf`);

@@ -1,6 +1,7 @@
 import { PROFORMA_DISCLAIMER } from './proforma'
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_ADDRESS, contactLine } from '../lib/company';
 
 // invoiceData: { invoice_number, issued_date, due_date, items:[{description,quantity,unit_price}],
 //                delivery_cost, include_vat, discount }
@@ -197,8 +198,8 @@ export async function generateInvoicePDF(invoiceData, customer) {
   doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('THANK YOU FOR YOUR PATRONAGE!', W / 2, footerY + 7, { align: 'center' });
   doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(90);
-  doc.text('1, Dutse Alhaji, Behind Tipper Garage, Beside Istanbul Quarry, Off Bwari Expressway, Bmuko Village, Abuja, Nigeria.', W / 2, footerY + 13, { align: 'center' });
-  doc.text('Tel: 09055541433, 07030647949   |   Email: iabujaprecast@gmail.com', W / 2, footerY + 18, { align: 'center' });
+  doc.text(COMPANY_ADDRESS, W / 2, footerY + 13, { align: 'center' });
+  doc.text(contactLine(), W / 2, footerY + 18, { align: 'center' });
 
   doc.save(`${isCancelled ? 'CANCELLED_' : ''}${isProforma || cancelledProforma ? 'PROFORMA_' : ''}${invoice_number || 'invoice'}.pdf`);
 }

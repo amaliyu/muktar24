@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT } from '../lib/company';
 
 export async function generateInventoryReportPDF(items, movements, { from, to } = {}) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -142,7 +143,7 @@ export async function generateInventoryReportPDF(items, movements, { from, to } 
     const footY = doc.internal.pageSize.getHeight() - 10;
     doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(ml, footY - 4, mr, footY - 4);
     doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(120);
-    doc.text('ABUJA PRECAST CONCRETE LIMITED · 1, Dutse Alhaji, Off Bwari Expressway, Abuja', W / 2, footY - 1, { align: 'center' });
+    doc.text(`${COMPANY_NAME_CAPS} · ${COMPANY_ADDRESS_SHORT}`, W / 2, footY - 1, { align: 'center' });
     doc.text(`Page ${i} of ${pageCount}`, mr, footY - 1, { align: 'right' });
   }
 

@@ -1,4 +1,5 @@
 import autoTable from 'jspdf-autotable'
+import { COMPANY_NAME_CAPS, COMPANY_ADDRESS_SHORT } from '../lib/company'
 
 // Shared branding for the Phase 7B-2 site PDFs — the same header (logo, name,
 // RC number, orange title) and footer as the existing generate*PDF.js reports.
@@ -53,7 +54,7 @@ export function drawFooter(doc, watermark = null) {
     const footY = H - 10
     doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(ML, footY - 4, mr, footY - 4)
     doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(120)
-    doc.text('ABUJA PRECAST CONCRETE LIMITED · 1, Dutse Alhaji, Off Bwari Expressway, Abuja', W / 2, footY - 1, { align: 'center' })
+    doc.text(`${COMPANY_NAME_CAPS} · ${COMPANY_ADDRESS_SHORT}`, W / 2, footY - 1, { align: 'center' })
     doc.text(`Page ${i} of ${pageCount}`, mr, footY - 1, { align: 'right' })
     if (watermark) {
       doc.setFont('helvetica', 'bold'); doc.setTextColor(200, 60, 60)

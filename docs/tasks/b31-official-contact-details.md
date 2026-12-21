@@ -1,7 +1,7 @@
 # b31 — Official company contact details on every document
 
 **Path:** light (wording only; no data calls; no money, role or stock logic; AGENTS.md §5)  
-**Writer:** Codex on `codex/b31` · **Reviewer:** Claude · **Second review:** n/a  
+**Writer:** Claude, as fallback builder (Codex could not check out the repo twice on 21 Dec; AGENTS.md §2) on `claude/b31-official-contacts` · **Reviewer:** ChatGPT, because the writer can't review its own work · **Second review:** n/a  
 **Branch:** `task/b31` → implementation on `codex/b31` · **Spec commit:** stated in the task line
 
 ## Goal (MD's words)

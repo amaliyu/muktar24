@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import JsBarcode from 'jsbarcode';
+import { COMPANY_ADDRESS_SHORT } from '../lib/company';
 
 // ── Brand palette ────────────────────────────────────────────────
 const NAVY  = [13, 27, 75];     // #0d1b4b — sidebar, headings
@@ -10,7 +11,7 @@ const DARK  = [15, 22, 55];
 const MID   = [80, 90, 130];
 const GRID  = [228, 235, 248];
 
-const ADDRESS = 'No 1 Dutse, Off Bwari Expressway, Bmuko Village, Abuja, Nigeria';
+const ADDRESS = COMPANY_ADDRESS_SHORT;
 
 const TERMS_ID =
   'Employees are required to keep their ID badge visible or easily ' +

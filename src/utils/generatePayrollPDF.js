@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { COMPANY_RC, COMPANY_ADDRESS_SHORT } from '../lib/company';
 
 const N = (n) => `N${Number(n || 0).toLocaleString()}`;
 function fmtDate(d) {
@@ -26,7 +27,7 @@ export async function generatePayrollPDF(run, lines) {
   doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(20);
   doc.text('ABUJA PRECAST CONCRETE LIMITED', ml + 32, 13);
   doc.setFontSize(8.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(80);
-  doc.text('RC: 1838184  |  1, Dutse Alhaji, Off Bwari Expressway, Abuja', ml + 32, 18);
+  doc.text(`RC: ${COMPANY_RC}  |  ${COMPANY_ADDRESS_SHORT}`, ml + 32, 18);
 
   doc.setFontSize(16); doc.setFont('helvetica', 'bold'); doc.setTextColor(245, 166, 35);
   doc.text('PAYROLL REPORT', mr, 13, { align: 'right' });
