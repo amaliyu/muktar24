@@ -30,7 +30,7 @@ The role list in step 1 is older than the roles that now raise requests. Since t
 
 ## Database change
 
-Migration `b32_receipt_upload_requester`. Only the WITH CHECK of one existing policy changes. The policy keeps its name, command (INSERT) and role (`authenticated`); no table, row, grant or function changes.
+Migration `b32_receipt_upload_requester`. Only the WITH CHECK of one existing policy changes. The policy keeps its name, command (INSERT), mode (permissive) and role (`authenticated`); no table, row, grant or function changes.
 
 ```sql
 alter policy payment_request_attachments_storage_insert on storage.objects
@@ -41,29 +41,33 @@ alter policy payment_request_attachments_storage_insert on storage.objects
       or exists (
         select 1
         from public.payment_requests pr
+        join public.user_profiles up on up.id = pr.requested_by
         where pr.id::text = (storage.foldername(objects.name))[1]
           and pr.requested_by = auth.uid()
+          and up.is_active
       )
     )
   );
 ```
 
+**The requester branch requires an active profile.** Both old branches went through `has_any_role`, which requires `user_profiles.is_active`. A bare ownership check would newly let an *inactive* former requester with a still-valid session upload files; there are 73 requests owned by inactive profiles (ChatGPT review at `ed3930c`). The join keeps that boundary. `user_profiles_select` lets a user read their own profile row, so the join works for the requester.
+
 **Before → after**, for an INSERT into the bucket:
 
 | Who | Before | After |
 | --- | --- | --- |
-| `md`, `accountant` (any request folder) | allowed | allowed (unchanged) |
-| Requester in `production_manager` / `logistics_manager` / `bdm` / `hr_officer`, own request | allowed | allowed (unchanged) |
-| **Requester in any other role, own request** (e.g. `assistant_production_manager`, `ico`, site-locked `staff`) | **refused** | **allowed** |
-| Anyone else, someone else's request, or a folder that isn't a request | refused | refused |
+| `md`, `accountant`, including holders of an active grant (any request folder) | allowed | allowed (unchanged) |
+| **Active** requester holding `production_manager`, `logistics_manager`, `bdm` or `hr_officer`, own request at a site they can see | allowed | allowed (unchanged) |
+| **Active requester in any other role, own request at a site they can see** (e.g. `assistant_production_manager`; the ICO once its grants end) | **refused** | **allowed** |
+| Inactive requester, own request | refused | refused |
+| Site-locked requester, own request at another site (85 live: the logistics manager's) | refused | refused (the site lock hides the request) |
+| Anyone else on someone else's request, or a folder that isn't a request | refused | refused |
 | `anon` | refused | refused |
-
-This now matches step 2's policy (`md`, `accountant` or the requester). The requester can read their own request (`payment_requests_select`), and the site lock (`payment_requests_assigned_site`, restrictive) still applies inside the check. So a site-locked user can only upload to their own requests at their own site.
 
 ## Compatibility
 
-- **Nobody loses access.** The new check is a superset of the old one.
-- **Who gains:** the requester of a request, whatever their role. Those are exactly the people the app already shows the upload button to (`isInitiator && closureMechanism === 'receipt'`); `md` and `accountant` see it anyway.
+- **Nobody loses access.** For active users, the new check is a superset of the old one, and inactive users were refused before and still are.
+- **Who gains:** an active requester of a request, whatever their role. Those are exactly the people the app already shows the upload button to (`isInitiator && closureMechanism === 'receipt'`); `md` and `accountant` see it anyway.
 - **Unchanged:**
   - reading files: `payment_request_attachments_storage_select` already allows the requester;
   - the receipt row (step 2);
@@ -72,35 +76,57 @@ This now matches step 2's policy (`md`, `accountant` or the requester). The requ
   - the app code.
 - **Accepted as it was:** step 1 doesn't check the request's status, and neither does step 2. A requester can add a receipt at any status, as before for the listed roles. Tightening that is out of scope.
 - **Postgres can alter this policy:** although `storage.objects` is owned by `supabase_storage_admin`, `ALTER POLICY` as `postgres` was tried inside a rolled-back block on 23 Dec and succeeded.
+- **Observed, not changed by b32:** the ICO currently holds active `accountant` (to 31 Dec 2026) and `hr_officer` (to 11 Feb 2027) grants. So today the ICO can already upload to any request, and is unaffected by b32 until those grants end. `check_role_conflict` treats ICO + accountant as a separation-of-duties conflict (advisory). That is for the MD, outside this task.
 
 ## Tests (`docs/tasks/b32-receipt-upload.test.sql`)
 
-There are two `DO` blocks, each run on its own as `postgres`:
+There are two `DO` blocks, each run on its own as `postgres`.
 
-- a **precheck** aborts unless both policies' stored expressions match the reviewed md5s (`5f5433d1…` storage, `cb859714…` table) and the test identities exist;
-- the migration is applied verbatim inside the block;
-- each case runs as the real role (`SET LOCAL ROLE authenticated` / `anon` with JWT claims), inserting a `storage.objects` row the way the Storage API does;
-- every path ends in `raise exception` (`TEST_RESULTS` or `TEST_FAILED`), so it all rolls back.
-- **Nothing outside the transaction:** no file is stored; `storage.objects` triggers fire only on update and delete; ids are `gen_random_uuid()`; `payment_request_attachments` has no triggers.
+- **A precheck aborts** unless every rule the proof depends on matches the reviewed baseline:
+  - the storage INSERT rule (expression md5 `5f5433d1…`, command INSERT, permissive, role `authenticated`), and it must be the only INSERT/ALL rule for this bucket;
+  - the storage SELECT rule (`febc446c…`);
+  - the receipt-row INSERT (`cb859714…`) and SELECT (`202270a8…`) rules;
+  - `payment_requests_select` (`7d9a64ac…`, permissive) and `payment_requests_assigned_site` (`c3fb15c2…`, restrictive);
+  - `user_profiles_select` (`99bc497b…`);
+  - the bodies of `has_any_role` (`9e495c2c…`) and `my_assigned_site` (`88770777…`);
+  - every test identity must exist.
+- **The migration is applied verbatim** inside the block.
+- **Each case runs as the real role** (`SET LOCAL ROLE authenticated` / `anon` with JWT claims), inserting a `storage.objects` row as the Storage API does.
+- **Roles with no active holder** (`production_manager`, `bdm`, `hr_officer`) are tested as a temporary grant on the APM. The ICO is tested **as live today** (with its grants) and **with its grants suspended** for the case, which isolates its primary role. Grants are added or suspended per case and restored.
+- **A result other than the expected one is a failure.** After the change, the APM must see **exactly one** own uploaded file and **exactly one** receipt row (tagged with a unique value), and the stored rule's md5 must equal the reviewed `6598120234b0856308b8ce90ccf0a3bb`. Block 2 compares with `IS DISTINCT FROM`.
+- **Every path ends in `raise exception`** (`TEST_RESULTS` or `TEST_FAILED`), so it all rolls back.
+- **Nothing outside the transaction:** no file is stored; `storage.objects` triggers fire only on update and delete; `user_role_grants` and `payment_request_attachments` have `gen_random_uuid()` ids and no triggers.
 
-**Results, 23 Dec 2026** (run with the labels `s5…`, renamed `b32…` in the file; the logic is identical, and both blocks are re-run verbatim before applying):
+**Results, 23 Dec 2026** (the file's exact text; both blocks are re-run verbatim before applying):
 
-| Case | Before | After | Expected |
-| --- | --- | --- | --- |
-| `assistant_production_manager`, own request (APC-PR-00189) | denied | **allowed** | denied → allowed |
-| same user, a logistics manager's request | denied | denied | denied |
-| same user, a folder that isn't a request | denied | denied | denied |
-| `logistics_manager`, own request | allowed | allowed | allowed |
-| `logistics_manager`, the APM's request | denied | denied | denied |
-| `accountant`, the APM's request | allowed | allowed | allowed |
-| `anon`, the APM's request | denied | denied | denied |
-| After: the APM adds the receipt row and can see it | — | allowed; sees 1 | allowed |
-| Block 2: apply, then undo; stored expression md5 | — | `5f5433d14f598915eb58b0f325d0decf` | equal to the original |
+| Case | Before | After |
+| --- | --- | --- |
+| **APM, own request (APC-PR-00189)** | denied | **allowed** |
+| **ICO with grants suspended, own request** | denied | **allowed** |
+| APM, the logistics manager's request | denied | denied |
+| APM, a folder that isn't a request | denied | denied |
+| ICO with grants suspended, the APM's request | denied | denied |
+| logistics manager, the APM's request | denied | denied |
+| logistics manager, own request at another site | denied | denied |
+| inactive requester, own request | denied | denied |
+| `anon`, the APM's request | denied | denied |
+| MD, the APM's request | allowed | allowed |
+| accountant, the APM's request | allowed | allowed |
+| logistics manager, own request at own site | allowed | allowed |
+| ICO as live (accountant/HR grants), own request | allowed | allowed |
+| ICO as live (accountant/HR grants), the APM's request | allowed | allowed |
+| APM + temporary `production_manager` grant, own request | allowed | allowed |
+| APM + temporary `bdm` grant, own request | allowed | allowed |
+| APM + temporary `hr_officer` grant, own request | allowed | allowed |
+| After: APM sees own file / adds receipt row / sees own row | — | 1 / allowed / 1 |
+| After: stored rule md5 | — | `6598120234b0856308b8ce90ccf0a3bb` (as reviewed) |
+| Block 2: apply, then undo; stored rule md5 | — | `5f5433d14f598915eb58b0f325d0decf` (the original) |
 
 "Before: denied" for the APM's own request reproduces the reported error.
 
 **Not tested:**
-- **The Storage API itself.** The connector runs as `postgres` and inserts the row directly. The Storage API applies the same INSERT policy as the caller's role, which is what the cases do. The final check covers the real upload.
+- **The Storage API itself.** The connector runs as `postgres` and inserts the row directly. The Storage API applies the same INSERT policy as the caller's role, which is what the cases do.
+- **Signed-URL viewing through the API.** The final check covers both.
 
 ## Undo (`docs/tasks/b32-receipt-upload.undo.sql`)
 
@@ -110,32 +136,44 @@ There are two `DO` blocks, each run on its own as `postgres`:
 
 ## Affected roles (AGENTS §5)
 
-| Role | Tested before applying | Final check after applying (owner: the MD; real work only) |
-| --- | --- | --- |
-| `assistant_production_manager` (site-locked) | own request → allowed; others → denied | the Kado site manager uploads the receipts for APC-PR-00188 and 00189, on the same day the fix goes live |
-| `accountant` | unchanged, allowed | the accountant's next upload in normal work |
-| `logistics_manager` (the other roles in the old list) | unchanged | their next upload in normal work; Claude also checks, read-only, that new receipts keep arriving |
-| `md` | unchanged, allowed | none needed |
-| `ico` (1 request) | not separately tested; same rule as any requester | none: the ICO raises no requests in normal work; **the MD accepts this or names a check** |
-| `anon` | denied | none |
+Each role in the old list, and each newly eligible one:
 
-After applying, Claude checks, read-only: the Postgres and API logs for 403 errors on the bucket, and that the two receipts arrive.
+| Role | Live holders | Tested before applying | Final check after applying (owner: the MD; real work only) |
+| --- | --- | --- | --- |
+| `assistant_production_manager` (site-locked; newly eligible) | 1 primary, 1 grant | own request → allowed; others → denied | **the Kado site manager uploads the receipts for APC-PR-00188 and 00189 the day the fix goes live** |
+| `ico` (newly eligible once its grants end) | 1 | with and without grants (above) | **none available**: the ICO raises almost no requests (1 ever), and today's grants mask the change; **needs the MD's written acceptance in the PR** |
+| `accountant` | 1 primary, 1 grant | unchanged, allowed | the accountant's next upload in normal work, within 2 working days |
+| `logistics_manager` | 1 | own (own site) allowed; own (other site) denied; others denied — unchanged | the logistics manager's next upload in normal work, within 2 working days |
+| `md` | 1 | unchanged, allowed | **none planned**: the MD rarely uploads; **needs the MD's written acceptance in the PR** |
+| `production_manager`, `bdm` | no active holder | temporary-grant cases, unchanged | none: no one holds the role. Covered by the tests; listed for the MD's written acceptance |
+| `hr_officer` | 1 grant (the ICO) | temporary-grant case, unchanged | as for `ico` |
+| site-locked `staff` and any other role allowed to raise requests | no active requester today | same branch as the APM (role-independent) | none until such a request exists; listed for the MD's written acceptance |
+| inactive users | 11 profiles, 73 requests | denied before and after | none |
+| `anon` | — | denied | none |
 
-## Out of scope
+After applying, Claude checks, read-only, the same day and 2 working days later:
+- Postgres and API logs for refused writes (403) on this bucket;
+- new receipts by uploader role;
+- that the two Kado receipts arrive.
 
-- Blocking uploads by request status, or for categories that don't close by receipt.
-- The 4-day evidence rule for payments into the requester's own account. Requests flagged while this fault blocked the upload are for the ICO to judge; Claude can list them on request.
-- The Kado site manager's mobile-data access (Airtel/Vercel route, tracked on `NOW.md`).
-- Any app change.
+## Out of scope (follow-ups, not fixed here)
+
+- **The receipt-row INSERT and SELECT rules, and `payment_requests_select`,** check ownership without checking that the profile is active. An inactive requester with a still-valid session could add a receipt row or read their requests. This already exists; it is not widened by b32 and is recorded for a separate task.
+- **A file can be uploaded but not linked** if step 2 fails. This is existing behaviour.
+- **Blocking uploads by request status,** or for categories that don't close by receipt.
+- **The 4-day evidence rule** for payments into the requester's own account. Requests flagged while this fault blocked the upload are for the ICO to judge; Claude can list them on request.
+- **The ICO's accountant grant** (separation of duties) is the MD's decision.
+- **The Kado site manager's mobile-data access** (Airtel/Vercel route, tracked on `NOW.md`).
+- **Any app change.**
 
 ## Gates
 
 1. ChatGPT red-list review of this spec, the test file and the undo → `VERDICT` on the spec commit.
 2. The MD's go-ahead: "Let take option 2. Let fix it" (23 Dec), given after this exact fix was described to him. Claude applies after the verdict and tells the MD.
-3. On the day: both test blocks re-run verbatim and pass; apply; re-read the policy (md5 `e38dab2490832cd9c43b76d87f119799`, as measured in the dry run).
+3. On the day: both test blocks re-run verbatim and pass; apply; re-read the policy (md5 must be `6598120234b0856308b8ce90ccf0a3bb`).
 4. A `db/b32-receipt-upload` PR: the migration file byte-identical to live, and a master plan section.
 5. ChatGPT review → the MD merges.
-6. The final checks above.
+6. The final checks above, with the MD's written acceptance in the PR for the rows marked as needing it.
 
 ## Done when
 
