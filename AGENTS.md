@@ -1,8 +1,8 @@
 # AGENTS.md — standing rules for AI assistants on APCL Manager
 
-**Version 1.3 (17 Dec 2026).** 1.0–1.2 were reviewed on PR #212; 1.3 records setup steps 3 and 4. These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
+**Version 1.4 (23 Dec 2026).** 1.0–1.2 were reviewed on PR #212; 1.3 records setup steps 3 and 4; 1.4 adds the client registers (§11). These are the rules of the working model the MD approved on 17 Dec 2026 (`docs/coordination/README.md` §11B–§11D). Change them only through a PR that the other assistant reviews and the MD merges. Bump the version each time.
 
-**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.3`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
+**First, in every task:** read this whole file before anything else, and begin your first report with `Read AGENTS.md v1.4`. Automatic loading differs by surface, so every task line still says "Read AGENTS.md first":
 
 - **Codex** (cloud task) and a **fresh Claude chat** that cloned the repo mid-task did not load it (check-0, 17 Dec, controlled test).
 - **Claude's planning session working in a local clone** did load it, through `CLAUDE.md` (seen 17 Dec, not a controlled test).
@@ -208,6 +208,7 @@ Details are in master plan §8, §12 and §13.
 
 ## 11. Where things are
 
+- **Client registers: `docs/registers/`** (Bilaad/Bali Grove, Sequoia/Kado). Read the client's register before acting or advising on that client: emails, invoices, requisitions, payments, or app changes for that site. Never say something was not done unless the register says so or every source has been checked. Rules: `docs/registers/README.md` (MD, 23 Dec 2026).
 - `docs/UNIFIED_MASTER_STATE_AND_PLAN.md`:
   - §3 priority queue;
   - §8 decisions;
