@@ -10,13 +10,21 @@ Read `docs/registers/README.md` first. Last updated: 23 Dec 2026, by Claude, fro
 | Site | Plot 498 Celina Ayom Crescent, Kado, Abuja. Machine: QTJ4-26B | MD, app |
 | Model | Full supply (`full_supply`). APCL buys all materials and pays labour. Sequoia pays per block. Materials are APCL-owned and costed at the site | MD, app |
 | Phase 1 quantity | 150,000 (125,000 × 9" + 25,000 × 6") | MD, app |
-| Rates | 9": ₦1,000. 6": **conflict**: ₦969 (MD's earlier statement, and the app) vs ₦960 (19 Oct proposal, as read on 21 Oct). Rates are re-agreed in writing each cycle | MD, app, proposal |
+| Rates | 9": ₦1,000. 6": **conflict**: ₦969 (MD's earlier statement, and the app) vs ₦960 (19 Oct proposal, as read on 21 Oct, and confirmed by ChatGPT's copy). The app was moved from ₦960 to ₦969 on the MD's word (master plan §13, 18 Nov). Rates are re-agreed in writing each cycle and apply only to cycles not yet started | MD, app, proposal (from ChatGPT, 23 Dec) |
 | Cost note | ₦1,000 is below APCL's computed cost of ₦1,032.33 for 9" (about ₦32/block short). The MD accepted this as the final offer | MD |
 | Payment model | Rolling 25,000-block cycles, each **fully prepaid** before it starts. No mobilisation fee | Proposal, MD |
 | Clocks | About 7 days' advance notice before a cycle ends. After the completion notice, Sequoia has 7 calendar days to send its schedule, agree the rate and pay. Otherwise APCL may produce for third parties. Inspection: 3 working days, then deemed accepted | Proposal |
 | Output promise | At least 2,500 blocks/day. Sequoia was holding further payment until this was met | MD |
 | Contacts | Sequoia: technical@ (Sequoia domain). The MD deals with Sequoia directly. Receiver on site: Babagana Shattima | Zoho, app |
 | APCL site manager | Umar Mohammed Idris. Crew paid daily at ₦6,000 | App, MD |
+| Reference value | ₦149m for all 150,000 is a reference, not a fixed sum: each cycle is priced when agreed. Cycle 1 (25,000) is all 9". "Phase 1" in the proposal means the full 150,000 | Proposal §§2–3 (from ChatGPT, 23 Dec) |
+| Sequoia's duties | Secure site, curing and stacking space, water, access and consents. A written 9"/6" schedule and cleared prepayment before each cycle. Inspection of an earlier cycle does not hold up the next | Proposal §§3–4 (from ChatGPT, 23 Dec) |
+| Inspection and handover | Rejections must be written and specific, within the inspection window. Risk and custody pass to Sequoia at handover. No warranty after acceptance unless agreed in writing | Proposal §§7–8, 10 (from ChatGPT, 23 Dec) |
+| Liability, delay, suspension | Liability capped at the affected cycle's value; no consequential loss; no delay damages. APCL may claim standing costs after more than 3 working days of Sequoia-caused delay in a mobilised cycle, and may suspend at once for non-payment or no site access | Proposal §§8–9, 12 (from ChatGPT, 23 Dec) |
+| Cancellation and disputes | Cancelling a started cycle costs completed blocks, work in progress, committed costs, demobilisation, plus 5% of the unproduced value. Disputes: management, then mediation in Abuja, then one arbitrator in Abuja; Nigerian law | Proposal §§12, 14 (from ChatGPT, 23 Dec) |
+| Third-party work | After the deadline APCL may produce for others with its own materials; this does not reduce Sequoia's quantity. APCL resumes Sequoia work within 10 working days of remobilisation | Proposal §6 (from ChatGPT, 23 Dec) |
+| Acceptance | Effective when APCL receives written confirmation by email quoting "Phase 1 Block Production - Kado, Abuja". It replaces the earlier proposal and Addendum 1 pricing | Proposal §§15–16 (from ChatGPT, 23 Dec) |
+| 1 Dec email | "Phase 1 Block Production – Kado, Abuja \| Formal Proposal and Mobilisation Balance": over 13,000 blocks produced, deliveries started; asked for the ₦13m cycle-1 balance and signed acceptance | Zoho, MD (from ChatGPT, 23 Dec) |
 
 ## 2. Cycles
 

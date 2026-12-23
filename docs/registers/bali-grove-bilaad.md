@@ -13,11 +13,17 @@ Read `docs/registers/README.md` first. Last updated: 23 Dec 2026, by Claude, fro
 | APCL fee | ₦241 per **accepted** block (~₦42.17m), clear of all costs. Certificates: cumulative accepted × ₦241, less previous gross payments, less WHT | Award |
 | Running costs | Bilaad's, at Addendum No. 2 BOQ rates (12 Oct 2026): site operating ~₦124,278.46/day (includes daily labour), production and delivery diesel, loading/offloading ₦10/block, driver ₦150,000/month | Addendum No. 2, MD |
 | Mobilisation advance | 25% = ₦10,542,665.50, covering 43,745 blocks (30,162 × 9" + 13,583 × 6"). **Paid 6 Nov 2026** into the TAJ revenue account | MD; Gmail TAJ alert (flagged by ChatGPT, 23 Dec) |
+| Award terms | Materials only through Bilaad's Procurement Unit; APCL cannot commit Bilaad to extra spending without written authorisation. Production only against an approved requisition sent through the project and inventory officers. Mobilise within 7 days of the advance. Programme of Work with weekly material needs. 63 production days = 43 (9") + 20 (6"). Accepted blocks go to Trifekta Projects Nigeria Ltd only on the PM's instruction, with issue notes and signed acknowledgements | V4 Award §§3–4, 13 Oct (from ChatGPT, 23 Dec; document not seen by Claude) |
+| Award money terms | Estimated running costs ₦135,291,443; total project ~₦177,462,105; APCL fee ₦42,170,662. The advance values 43,745 blocks at ₦10,542,545, so ₦120.50 is credited to the next certificate. Later certificates need an invoice, verified records and accepted quantities. Variations need prior written approval | V4 Award §§2, 6–7 (from ChatGPT, 23 Dec; not seen by Claude) |
+| Idle capacity and warranty | APCL may redeploy the plant after more than 3 weeks of Bilaad-caused idleness, only with written notice and Bilaad's approval. Warranty covers APCL workmanship only; defects fixed within 2 days of notice | V4 Award §9; warranty form received 20 Oct (from ChatGPT, 23 Dec; executed copy not confirmed) |
+| Who is paid | Labour and site operating costs are paid to APCL; materials are paid to the vendors who supply them | MD, 26 Nov (master plan §13, checked by Claude) |
 | Diesel rate | BOQ ₦2,000/L. **₦1,900/L from REQ-002 onward**, including transport, risk and logistics, at Bilaad's request (APCL letter, 23 Dec 2026). Either side may ask for a review if the pump price moves more than 10% | Zoho |
 | Acceptance | By Bilaad's Site Inventory Officer. No deemed acceptance. Bilaad has not yet named its receiving officers (asked 17 Dec and 23 Dec) | Award, Zoho |
 | Bilaad contacts | Maryam Iya Abdullahi, Procurement Manager (addressee for funding mail); Abdulkadir Ogunyemi, PM; cc Sylvanus Musa, Huzaifah Isah, Abdulfatai Musa, Salihu Mohammed, Ishaku Mohammed, Shehu Ibrahim, Janet Duniya, plus info@ | Zoho |
 | Mail thread | Every production mail replies on "BALI GROVE BLOCK PRODUCTION DIRECTIVES" (Huzaifah, 20 Nov), under the same subject as the requisition it follows | Zoho |
 | APCL site manager | Abubakar Suleman Aliyu | App |
+| Readiness notice | "Notice of Production Readiness and Commencement Arrangements – Bali Grove Project" sent 16 Nov. Two shifts; crew stays overnight at APCL's cost; water still outstanding; APCL keeps custody of blocks until handover | MD-confirmed (from ChatGPT, 23 Dec) |
+| Trial production | 17–18 Nov were test production days, on Bilaad material not recorded as received | Master plan §13 (checked by Claude) |
 
 ## 2. Requisitions
 
@@ -69,7 +75,8 @@ Format: `APC-BG-{OPS|DEL}-YYYY-NNN`, in APCL's own invoice layout (as on OPS-001
 ## 7. Open items
 
 1. Bilaad: approve REQ-002, confirm the split, name the receiving officers, supply cement (and replace the 40 bags).
-2. REQ-001 invoices (MD to settle). Claude's entry: OPS-001 = ₦725,909.44 labour, paid 28 Nov; diesel ₦658,000 on a separate invoice of unknown number. ChatGPT (23 Dec) holds an OPS-001 PDF of 23 Nov for ₦1,383,909.44 (labour + diesel). Which was sent, and was the combined one replaced? Also: how was the ₦658,000 diesel paid? No TAJ credit for it.
+2. REQ-001 invoices (MD to settle). Claude's entry: OPS-001 = ₦725,909.44 labour, paid 28 Nov; diesel ₦658,000 on a separate invoice of unknown number. ChatGPT (23 Dec) holds an OPS-001 PDF of 23 Nov for ₦1,383,909.44 (labour + diesel). Which was sent, and was the combined one replaced? Also: how was the ₦658,000 diesel paid? No TAJ credit for it. ChatGPT also lists four U.K AND CO supplier-format invoices of 23 Nov: UKC-20261123-01 (dust and granite, ₦6,565,000), -02 (labour + diesel combined, ₦1,383,909.44), -03 (labour, ₦725,909.44), -04 (diesel, ₦658,000). Is UKC-20261123-04 the diesel invoice that was sent? (from ChatGPT, 23 Dec)
 3. Enter the 10 pending deliveries as accepted, from the signed waybills.
 4. Record in APCL Manager, through the MD's browser login: REQ-001 approval and funds, the delivery payment, the mobilisation advance, REQ-002, and the 40-bag loan from Kado.
 5. b30 (invoices for client-funded costs from the app): spec PR #215 awaiting ChatGPT's review.
+6. Contract wording (MD): the revised short contract says completion "63 days from the starting date"; the award says 63 **production** days. It also shows 0% retention. Confirm against the executed copies (from ChatGPT, 23 Dec).
