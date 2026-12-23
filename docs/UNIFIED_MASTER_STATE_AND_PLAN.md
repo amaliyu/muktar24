@@ -1781,6 +1781,13 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - 225 SECURITY DEFINER functions in `public` (all except the 3 helpers) still lack `pg_temp` last: 217 with a configured path without it (214 `public`, 1 `public, auth`, 2 `public, extensions`) and 8 with none. Stage 2.
 - **Final role checks** (owner MD, within 2 working days, real work only): listed in the spec's "Affected roles" table and tracked on `docs/coordination/NOW.md`.
 
+### Requesters can upload their own receipts — b32 (MD 2026-12-23)
+- **Fault:** the Kado site manager (`assistant_production_manager`, site-locked) got "new row violates row-level security policy" attaching receipts to APC-PR-00188/00189. The storage INSERT rule for `payment-request-attachments` (from `20260709175449 phase5b_closure_logic`) let a requester upload only with `production_manager`, `logistics_manager`, `bdm` or `hr_officer`; site-locked requesters in other roles never could (receipts had only ever been uploaded by logistics and production managers). Not caused by setup step 4.
+- **Decision (MD, 2026-12-23):** "Let take option 2. Let fix it" — whoever raised a request can upload its receipts, whatever their role. The MD accepted in writing on #221 the final-check gaps listed in the spec (md, ico, production_manager/bdm, other site-locked roles).
+- **DB** (`20261223205717_b32_receipt_upload_requester`): only that rule's WITH CHECK changed, to `md`/`accountant` (unchanged) or the **active** requester of the request in the folder; the site lock still applies. Inactive former requesters stay refused (ChatGPT review at `ed3930c`). Live rule md5 `6598120234b0856308b8ce90ccf0a3bb`; repo file md5 `7a0fbf670a75abfad77a9254fdac8992` = live `statements[1]`.
+- **Tests** (`docs/tasks/b32-receipt-upload.test.sql`, both blocks re-run and passed before applying): 17 role cases, the APM's own request going from refused to allowed and every other case as expected; after the change the APM sees one own file and one receipt row; the undo restores the original rule exactly.
+- **Noted, not changed:** the ICO holds active `accountant` (to 31 Dec 2026) and `hr_officer` (to 11 Feb 2027) grants; the receipt-row and `payment_requests_select` rules check ownership without the active flag (follow-up).
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
