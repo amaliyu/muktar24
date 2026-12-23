@@ -15,7 +15,7 @@ States: next · doing · review · ready · done · blocked.
 | Delete throwaway branch `task/check-0` | MD | — | next | after step 2 merges |
 | Retire the durable reference (pending reconciliation) | ChatGPT, then MD | — | next | ChatGPT checks `DURABLE_REFERENCE_MAP.md` against `sources/`; "still applies" rows moved or dropped; MD agrees |
 | Kado site manager couldn't reach the app (since 9 Dec) | MD | — | blocked | works on WiFi only (MD, 18 Dec); matches Airtel→Vercel failures reported since 9 Dec; MD to confirm his network; recommended: an MTN data SIM |
-| b32: requesters can upload their own receipts (red list) | Claude, ChatGPT 2nd review | `task/b32-receipt-upload` | review | spec + tests + undo; ChatGPT review, then apply (MD go-ahead 23 Dec) |
+| b32: requesters can upload their own receipts (red list) | Claude, ChatGPT 2nd review | #221, `db/b32-receipt-upload` | review | applied 23 Dec (`20261223205717`) after the spec verdict at `c63a301`; record PR: ChatGPT review, then MD merge; final check: the Kado site manager uploads the APC-PR-00188/00189 receipts |
 | b31: official contact details on every PDF and screen (light) | Claude (fallback build), ChatGPT (review) | #217 | done | merged 21 Dec at `1d97de4` (ChatGPT verdict); Vercel deploy success. Open, outside b31: login inputs and "Forgot Password?" are under 44px at 360px |
 | Client registers (Bali Grove, Kado) + AGENTS.md v1.4 | Claude (writer), ChatGPT (review) | `docs/client-registers` | review | ChatGPT reviews; MD merges; MD to check the Kado register's unknowns |
 | Old Dutse approvals sheet (84 items) | ICO | — | doing | marks paid / not paid; then Claude records them |
