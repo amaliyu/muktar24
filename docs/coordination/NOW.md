@@ -18,4 +18,5 @@ States: next · doing · review · ready · done · blocked.
 | b32: requesters can upload their own receipts (red list) | Claude, ChatGPT 2nd review | `task/b32-receipt-upload` | review | spec + tests + undo; ChatGPT review, then apply (MD go-ahead 23 Dec) |
 | b31: official contact details on every PDF and screen (light) | Claude (fallback build), ChatGPT (review) | #217 | done | merged 21 Dec at `1d97de4` (ChatGPT verdict); Vercel deploy success. Open, outside b31: login inputs and "Forgot Password?" are under 44px at 360px |
 | Client registers (Bali Grove, Kado) + AGENTS.md v1.4 | Claude (writer), ChatGPT (review) | `docs/client-registers` | review | ChatGPT reviews; MD merges; MD to check the Kado register's unknowns |
+| b33: Life Camp payment requests to match the bank trace; stop labour double-count (red list) | Claude, ChatGPT 2nd review | `task/b33-lifecamp-pr-correction` | review | spec; ChatGPT review, then MD go-ahead (incl. deleting 2 duplicate expense rows, ₦89,000) |
 | Old Dutse approvals sheet (84 items) | ICO | — | doing | marks paid / not paid; then Claude records them |
