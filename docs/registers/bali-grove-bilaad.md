@@ -71,6 +71,10 @@ Format: `APC-BG-{OPS|DEL}-YYYY-NNN`, in APCL's own invoice layout (as on OPS-001
 | 23 Dec | 40 bags borrowed from Kado (Green truck) so Life Camp keeps producing until REQ-002 cement arrives. Mail sent to Abubakar (cc Kayode, Umar). Bilaad told on 23 Dec; to be replaced from REQ-002 cement |
 | 23 Dec | The 9" shortfall is not mentioned in correspondence with Bilaad |
 | 23 Dec | The 25% advance already covers producing all 43,745 blocks. Only the split and materials hold up REQ-002 |
+| 23 Dec | **Addendum No. 2 (12 Oct 2026) is the source of truth for the contract.** Site operating ₦124,278.46/day covers labour and all daily operating costs (₦44.29 per 9", ₦45.75 per 6"). REQ-001's ₦725,909.44 (9" ₦531,252.58 + 6" ₦194,656.85) and every later requisition's daily production cost use this basis |
+| 23 Dec | Bilaad has paid what the BOQ allows for REQ-001 operating. The labour overrun (about 27 paid days against about 6 at the BOQ pace of ~2,800 blocks a day) is APCL's side, not Bilaad's; nothing more is claimed from Bilaad for it |
+| 23 Dec | Block quality supplied to Bilaad so far has been commendable (MD). About 700–1,000 blocks of REQ-001 remain to produce. Dust/3/8 on the ground at Life Camp covers at least 1,500 blocks, so the rest of REQ-001 needs no dust from REQ-002; cement for it (~11–18 bags beyond the 7 left) comes from REQ-002 |
+| 23 Dec | APCL's ₦241 fee is earned on delivery or acceptance, whichever comes first. The rest of the 25% advance stays unearned until then |
 
 ## 7. Open items
 
@@ -82,4 +86,18 @@ Format: `APC-BG-{OPS|DEL}-YYYY-NNN`, in APCL's own invoice layout (as on OPS-001
 6. Contract wording (MD): the revised short contract says completion "63 days from the starting date"; the award says 63 **production** days. It also shows 0% retention. Confirm against the executed copies (from ChatGPT, 23 Dec).
 7. REQ-002: APC-BG-OPS-2026-002 (sent 23 Dec) puts the **diesel on APCL's invoice**, unlike REQ-001. MD to decide whether to keep it or reissue the diesel through U.K AND CO.
 8. REQ-001 diesel: all 329 L was supplied to Life Camp (MD, 23 Dec). The app shows only 120 L received (4 entries, 19–28 Nov). The missing 209 L must be entered from the site's waybills, with a late-entry reason. The app also shows only 178 of the 403 REQ-001 cement bags received, which is why Life Camp cement stock reads negative.
-9. App recording (MD decision, 23 Dec): record the REQ-001 diesel fund (₦658,000) as **received, with no APCL bank account**, noted "paid direct to U.K AND CO". The mobilisation advance is already in the app (cycle 1, 6 Nov): do not enter it again. Delivery (₦744,042.02) waits for b30's delivery fund.
+9. App recording (MD, 23 Dec, replacing the earlier plan): **do not record the REQ-001 diesel money (₦658,000) in the app at all.** It was paid to U.K AND CO, not APCL, and that deal is left aside for now; only the diesel litres supplied are recorded, for true cost per block. The mobilisation advance is already in the app (cycle 1, 6 Nov): do not enter it again. Delivery (₦744,042.02) waits for b30's delivery fund.
+10. Kayode to confirm the Life Camp labour payments of 7 Dec (₦198,000) and 10 Dec (₦132,000): which roster days each covered, or a double payment to recover. The SPV result (§8) is provisional until he replies.
+11. Kado to be charged for the 3 dust/3/8 trips (§8). The app has no way to charge one site for material taken from another yet; this needs a spec with the fee-on-delivery change (red list: how money is recognised).
+
+## 8. Life Camp SPV (internal; not for Bilaad)
+
+Working figures: Life Camp cost trace sheet (Claude Docs). MD decisions, 23 Dec 2026:
+
+- **Split: Term Sheet V2**, as held in the app: 65% investor / 35% APCL until 1× capital is paid back, then 35/65, 25/75, 20/80. The waterfall is on cash left after site costs (Term Sheet §10), so overspends and savings are netted inside the SPV.
+- **Capital (Life Camp pool ₦32,829,340):** Amansurge ₦14,000,000 (QTJ4-40 ₦8M, generator ₦2M, 2 moulds ₦4M), 42.6%; APCL ₦18,829,340 (600 pallets ₦15M, small tools ₦3M, setup ₦829,340), 57.4%. APCL's capital counts as investor capital.
+- **Kado is charged for the 3 dust/3/8 trips** taken from Life Camp, at BOQ value (28.8 t × ₦12,500 + ₦120,000 haulage = ₦480,000 a trip, ₦1,440,000), credited to the Life Camp SPV. Bilaad paid Nurudeen for the 13 trips.
+- **Production diesel APCL bought (₦466,419) stays an SPV cost** until the U.K AND CO deal is explained; any value that deal brings to Life Camp is credited then.
+- Setup spend is APCL capital, not cost. Shared site items with Kado are split 50/50 (wheelbarrows 3:1).
+- **Result to 21 Dec (provisional, cash basis):** earned ₦3,452,163 (fee on 4,485 delivered ₦1,080,885; REQ-001 operating ₦725,909; delivery money for the delivered share ₦205,368; Kado dust charge ₦1,440,000) less site costs ₦2,517,028 = **₦935,135**. APCL ≈ ₦675,924 (₦327,297 operator + ₦348,627 investor); Amansurge ≈ ₦259,211. Held, not earned: ₦9,461,781 of the fee advance and ₦538,674 of delivery money.
+- To reconcile later: the mould refunds (APCL fronted ₦3.3M), Nurudeen's 13 trips against 10 recorded at Life Camp, and the U.K AND CO deal.
