@@ -12,7 +12,7 @@
 ## Scope of v2
 
 1. Mark 12 **non-labour** Life Camp requests paid (`disbursed`), with source account and transaction date from the bank trace, so each posts its expense once through the existing trigger.
-2. Set the expense category on 5 of them first (MD-approved mapping below), so no new expense is uncategorised and each one counts as an SPV site cost.
+2. Set the expense category on 5 of them first (mapping approved by the MD, 25 Dec), so no new expense is uncategorised and each one counts as an SPV site cost.
 3. Move APC-PR-00199 (₦88,000 engine oil, already disbursed) from Life Camp to Kado (MD, 23 Dec).
 
 No trigger, function, column, grant or policy changes. No deletes.
@@ -40,11 +40,11 @@ Source account for all: "Abuja Precast Concrete Ltd – Amantelcom Ventures" (Mo
 
 | Request | Amount | Category now → set | Bank date |
 | --- | --- | --- | --- |
-| APC-PR-00161 plumbing items and transport | 9,500 | none → **Utilities** | 21 Nov |
+| APC-PR-00161 plumbing items and transport (for watering blocks) | 9,500 | none → **Machine Maintenance** (interim) | 21 Nov |
 | APC-PR-00169 diesel 30 L, generator | 57,900 | Raw Materials → **Production Fuel** | 19 Nov |
 | APC-PR-00177 2 contactors, 4 m hose | 42,000 | none → **Machine Maintenance** | 2 Dec |
 | APC-PR-00178 water tank, plate, gasket, belt, welding | 50,800 | none → **Machine Maintenance** | 1 Dec |
-| APC-PR-00179 2 shovels | 13,500 | none → **Machine Maintenance** | 1 Dec |
+| APC-PR-00179 2 shovels (filling buckets in production) | 13,500 | none → **Machine Maintenance** (interim) | 1 Dec |
 | APC-PR-00181 diesel 30 L | 56,700 | Production Fuel | 2 Dec |
 | APC-PR-00183 diesel 60 L | 113,400 | Production Fuel | 6 Dec |
 | APC-PR-00197 cutting disc, filing machine hire | 5,000 | Machine Maintenance | 15 Dec |
@@ -54,7 +54,7 @@ Source account for all: "Abuja Precast Concrete Ltd – Amantelcom Ventures" (Mo
 | APC-PR-00203 Lexus fuel, mould to Dei-Dei | 30,000 | Machine Maintenance (mould logistics, MD) | 16 Dec |
 | **Total** | **487,850** | | |
 
-The category mapping (rows 1–5) is the MD's decision; the chosen categories are all in Term Sheet V2's deductible list, so the costs count in the Life Camp SPV. **MD approval of this mapping is a gate.**
+**Category mapping approved by the MD, 25 Dec 2026.** Diesel used in production is Production Fuel (Raw Materials is for cement, dust and 3/8). Contactors, generator diesel tank, plate, gasket and welding are Machine Maintenance. Plumbing (watering blocks) and shovels (filling buckets) are production tools and consumables; the app has no such heading, so they go under Machine Maintenance **for now** and move to a new "Production tools & consumables" heading once it exists (follow-up task: add the heading and add it to Term Sheet V2's deductible list). All chosen categories are in Term Sheet V2's deductible list, so the costs count in the Life Camp SPV.
 
 ### Migration `b33_lifecamp_pr_backfill` (one transaction)
 
@@ -102,7 +102,7 @@ Rosters and labour requests; Kayode's open items; the left-as-is requests; closi
 ## Gates
 
 1. ChatGPT second review of this v2 (red list).
-2. MD approval of the category mapping (rows 1–5) and go-ahead for the migration.
+2. Category mapping: approved by the MD, 25 Dec. MD go-ahead for the migration: pending, after the ChatGPT review.
 3. Claude confirms the email sweep's selection (step 4); rolled-back test passes; Claude applies the tracked migration and records it in a `db/` PR (repo file md5 = live).
 4. Read-only production check: statuses, expense totals and notifications as in Tests.
 
