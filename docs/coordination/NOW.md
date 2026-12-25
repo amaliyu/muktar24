@@ -18,4 +18,6 @@ States: next · doing · review · ready · done · blocked.
 | b32: requesters can upload their own receipts (red list) | Claude, ChatGPT 2nd review | `task/b32-receipt-upload` | review | spec + tests + undo; ChatGPT review, then apply (MD go-ahead 23 Dec) |
 | b31: official contact details on every PDF and screen (light) | Claude (fallback build), ChatGPT (review) | #217 | done | merged 21 Dec at `1d97de4` (ChatGPT verdict); Vercel deploy success. Open, outside b31: login inputs and "Forgot Password?" are under 44px at 360px |
 | Client registers (Bali Grove, Kado) + AGENTS.md v1.4 | Claude (writer), ChatGPT (review) | `docs/client-registers` | review | ChatGPT reviews; MD merges; MD to check the Kado register's unknowns |
+| b33: Life Camp non-labour payment requests from the bank trace; 00199 to Kado (red list) | Claude, ChatGPT 2nd review | #223 | review | spec v2 (labour moved to b34; no flag, no deletes); ChatGPT review, then MD approves category mapping and go-ahead |
+| b34: Life Camp labour — reconcile rosters with payments and link via `record_wages_paid_outside` | Claude | — | blocked | waits for Kayode's answers (7 Dec ₦198k, 10 Dec ₦132k, 17–18 Nov roster ₦66k vs ₦44.5k paid) |
 | Old Dutse approvals sheet (84 items) | ICO | — | doing | marks paid / not paid; then Claude records them |
