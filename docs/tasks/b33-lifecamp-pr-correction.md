@@ -300,7 +300,43 @@ The test file is one DO block that ends with `raise exception 'TEST_RESULTS %'`.
 - the web-request queue was 0 before and after;
 - nothing reached `email_outbox`.
 
-Run as `postgres`, which bypasses RLS. **v6 results: not yet run.** The first run's database prompt timed out with no answer; results will be added here before review.
+Run as `postgres`, which bypasses RLS. **v6 results (29 Dec, the committed files): S0, S0b, S0c and all 25 scenarios behaved as expected.** Afterwards, read-only: no `ops` schema existed; audit rows (454), expenses (732) and the outbox (322) were as before; the 12 were still `md_approved`.
+
+- **S0:** captured inside the block; 14 requests, 30 reminders, 2 expenses; **seal matches**. Effective privileges for `anon`, `authenticated`, `authenticator` and `service_role` on the schema and table: none. Owner `postgres`, RLS on, 0 policies. `pg_read_all_data` members: `postgres`, `supabase_etl_admin`, `supabase_read_only_user`.
+- **S0b:** a reminder read before capture: passed, seal unchanged.
+- **S0c:** a purpose edited before capture: "the captured pins do not give the reviewed seal".
+- **S1:** every figure as in v5 (table below). New: **00187 appears in the accountant's next summary after b33 and not before**. This confirms ChatGPT's projection; hence gate 3.
+- **S2:** everything restored as in v5; **00199's expense restored** (md5 equal). 00187 is still in the accountant's summary after the undo, because the reminders stay read.
+- **S3:** as in v5.
+- **S4 (the change's guards):**
+
+| Case | Result |
+| --- | --- |
+| Run twice | "b33 has already been applied (created pins exist)" |
+| One amount changed | "11 of 12 requests match the pinned identity, history and state" |
+| An extra audit row | the same "11 of 12" abort |
+| A new unread action notice on 00161 | "an unpinned unread action notice exists on one of the 12" |
+| One pinned reminder already read | passes, 0 unread after |
+| One pin's detail tampered | "the reviewed pins are missing or have changed since review" |
+| A Life Camp roster linked to 00199 | "a roster, stock, receipt, vehicle, haulage, evidence, supplier or bank record is linked to the 14 requests or the two existing expenses" |
+| 00167's expense amount changed | "APC-PR-00167 or its expense is not as pinned" |
+| 00199's expense set to pending | "APC-PR-00199 or its expense is not as pinned" |
+| A new attachment on 00161 | "11 of 12 requests match the pinned identity, history and state" |
+
+- **S5 (the undo's guards):**
+
+| Change made after b33 | Undo result |
+| --- | --- |
+| Receipt on 00161's expense | "a receipt, supplier, bank match, roster, stock, vehicle, haulage or evidence record is now linked" |
+| Life Camp roster linked to 00183 | the same |
+| A synthetic bank line matched to 00161's expense | the same |
+| A Kado roster linked to 00199 | the same |
+| A synthetic supplier transaction linked to 00161's expense | the same |
+| A synthetic vehicle record linked to 00161's expense | the same |
+| 00161's expense notes edited | "the 12 expenses are not exactly as b33 created them" |
+| 00161's created pin amount edited | the same |
+| 00199's expense amount changed | "APC-PR-00199 or its expense is not as b33 left it" |
+| 00167's expense date changed | "APC-PR-00167 is not as b33 left it" |
 
 **Scenarios in v6:**
 - **S0:** the pins captured inside the block, with the seal and the effective-privilege checks.
