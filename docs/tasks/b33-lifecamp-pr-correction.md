@@ -264,7 +264,10 @@ The test file is one DO block that ends with `raise exception 'TEST_RESULTS %'`.
 - the web-request queue was 0 before and after;
 - nothing reached `email_outbox`.
 
-Run on 29 Dec as `postgres`, which bypasses RLS. Every result matched v4's run, apart from the abort wording that now names the pins. One result line, S4e's, hit a bug in the test code itself (`= any((subquery))` compared a uuid with a uuid array). The bug is fixed in the file. S4e was then re-run in its own rolled-back block, with the capture and a cut-down copy of the change (seal, reminder checks, status steps, reminder update). A run of the complete corrected file is still to come; its result will be added here.
+Run on 29 Dec as `postgres`, which bypasses RLS. Every result matched v4's run, apart from the abort wording that now names the pins.
+- **First run:** S4e's result line hit a bug in the test code itself (`= any((subquery))` compared a uuid with a uuid array), so it was fixed in the file.
+- **Second run, of the complete corrected file as committed:** S0 and all 15 scenarios gave the results below.
+- **Afterwards, read-only:** no `ops` schema or table existed. Audit rows (454), expenses (732) and the outbox (322) were as before, and the requests were still `md_approved`.
 
 **S0, the pins:** captured inside the block; 14 requests, 30 reminders, 2 expenses; **seal matches**; RLS on; no schema usage or select for `anon` or `authenticated`, and no select for `service_role`.
 
