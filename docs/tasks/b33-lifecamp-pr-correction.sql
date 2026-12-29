@@ -1,4 +1,4 @@
--- b33_lifecamp_pr_backfill — DRAFT for review (spec docs/tasks/b33-lifecamp-pr-correction.md v5).
+-- b33_lifecamp_pr_backfill — DRAFT for review (spec docs/tasks/b33-lifecamp-pr-correction.md v6).
 -- Not applied. Runs after b33-lifecamp-pr-correction.pins.sql, the ChatGPT second review and the MD's go-ahead.
 -- One transaction. Live record ids come from ops.change_pins (sealed), never from this file. Any drift aborts.
 do $b33$
@@ -9,16 +9,21 @@ declare
   c_mm    constant uuid := '1a8b39ac-edfb-42e1-96dc-fb0a4c8e5c76';  -- Machine Maintenance
   c_pf    constant uuid := '8258bb37-8c04-4663-a013-5342ddaa7c75';  -- Production Fuel
   c_rm    constant uuid := '239e1fdd-3b13-479a-bc96-bb6a1de0a89a';  -- Raw Materials
-  c_seal  constant text := 'a21dec3b51c41de8dcd60eb67dd9e76c';      -- md5 of b33's reviewed pins (pins-check.sql)
+  c_seal  constant text := '7c032ea493272f4680254b202332a5c6';      -- md5 of b33's reviewed pins (pins-check.sql)
   c_actor constant text := 'Backfill b33 (Claude, MD go-ahead)';
   v_t     timestamptz := now();   -- transaction time: every row this change creates carries it
   v_n int; v_sum numeric; v_acct int; v_unread uuid[];
   v_167 uuid; v_199 uuid; v_e167 uuid; v_e199 uuid;
   r record;
 begin
-  -- Serialise against SPV month computation (compute_ndc_period reads ndc_periods first), and hold the pins still.
+  -- Serialise against SPV month computation (compute_ndc_period reads ndc_periods first), hold the pins still,
+  -- and block new links to these records while the change runs (b33's own triggers are not blocked by its own locks).
   lock table public.ndc_periods in access exclusive mode;
   lock table ops.change_pins in share row exclusive mode;
+  lock table public.receipts, public.bank_transactions, public.bank_transaction_match_audit, public.daily_roster,
+             public.material_receipts, public.vehicle_maintenance, public.vehicle_fuel_log, public.external_haulage_log,
+             public.stock_movements, public.pr_evidence_reminders, public.supplier_transactions,
+             public.payment_request_attachments in share mode;
 
   -- 0. The pins: sealed, complete, and not used before.
   if (select md5(string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id))
@@ -34,7 +39,7 @@ begin
     raise exception 'b33 abort: b33 has already been applied (created pins exist)';
   end if;
 
-  -- The 12 requests: the state before and after (spec v5 table). Business values only; ids come from the pins.
+  -- The 12 requests: the state before and after (spec v6 table). Business values only; ids come from the pins.
   drop table if exists pg_temp.b33_fwd;
   create temp table b33_fwd (ref text primary key, amount numeric not null, bank_date date not null,
     cat_before uuid, cat_after uuid not null, fund_before text, fund_after text) on commit drop;
@@ -54,9 +59,11 @@ begin
   select count(*), sum(amount) into v_n, v_sum from pg_temp.b33_fwd;
   if v_n <> 12 or v_sum <> 487850 then raise exception 'b33 abort: request table is % rows / %', v_n, v_sum; end if;
 
-  -- 1. Preconditions, under row locks on the pinned records.
+  -- 1. Preconditions, under row locks on the pinned requests and the two existing expenses.
   perform 1 from public.payment_requests pr join ops.change_pins p on p.pinned_id = pr.id
    where p.change_id = 'b33' and p.kind = 'request' for update of pr;
+  perform 1 from public.expenses e join ops.change_pins p on p.pinned_id = e.id
+   where p.change_id = 'b33' and p.kind = 'expense' for update of e;
 
   if exists (select 1 from public.payment_request_audit a join ops.change_pins p on p.pinned_id = a.payment_request_id
               where p.change_id = 'b33' and p.kind = 'request' and (a.actor_name like 'Backfill b33%' or a.reason like '%b33%')) then
@@ -92,21 +99,31 @@ begin
      and (p.detail->>'audit_count')::int = 2
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
            order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
-     and p.detail->>'last_status' = 'md_approved';
+     and p.detail->>'last_status' = 'md_approved'
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'md_approved'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   if v_n <> 12 then raise exception 'b33 abort: % of 12 requests match the pinned identity, history and state', v_n; end if;
 
-  -- Nothing else is linked to the 12.
+  -- Nothing is linked to the 14 requests (beyond 00199's and 00167's own expense) or to the two existing expenses.
   if exists (select 1 from public.expenses x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.stock_movements x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.daily_roster x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.material_receipts x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.vehicle_maintenance x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.vehicle_fuel_log x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.external_haulage_log x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.pr_evidence_reminders x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.bank_transactions x join public.payment_requests pr on pr.id = x.matched_to_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.bank_transaction_match_audit x join public.payment_requests pr on pr.id = x.matched_to_id join pg_temp.b33_fwd t on t.ref = pr.reference) then
-    raise exception 'b33 abort: an expense, stock, roster, receipt, vehicle, haulage, evidence or bank record is already linked to one of the 12';
+     or exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'request' and (
+               exists (select 1 from public.daily_roster x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.material_receipts x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_fuel_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.external_haulage_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.stock_movements x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.pr_evidence_reminders x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id)))
+     or exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'expense' and (
+               exists (select 1 from public.receipts x where x.expense_id = p.pinned_id)
+            or exists (select 1 from public.supplier_transactions x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id))) then
+    raise exception 'b33 abort: a roster, stock, receipt, vehicle, haulage, evidence, supplier or bank record is linked to the 14 requests or the two existing expenses';
   end if;
 
   -- APC-PR-00199 (to Kado) and APC-PR-00167 (diesel off Bilaad's fund): the pinned request and expense, as reviewed.
@@ -118,11 +135,17 @@ begin
                        extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)) = p.detail->>'id_md5'
      and (select count(*) from public.payment_request_audit a where a.payment_request_id = pr.id) = 1
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
-           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid;
+           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'disbursed'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   select e.id into v_e199 from public.expenses e
     join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.ref = 'APC-PR-00199' and p.pinned_id = e.id
    where e.payment_request_id = v_199 and e.amount = 88000 and e.expense_date = '2026-12-14' and e.site_id = c_lc
-     and e.category_id = c_mm and e.status = 'approved';
+     and e.category_id = c_mm and e.status = 'approved'
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.site_id = (p.detail->>'site_id')::uuid and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+     and e.status = p.detail->>'status';
   if v_199 is null or v_e199 is null or (select count(*) from public.expenses where payment_request_id = v_199) <> 1 then
     raise exception 'b33 abort: APC-PR-00199 or its expense is not as pinned';
   end if;
@@ -135,12 +158,22 @@ begin
                        extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)) = p.detail->>'id_md5'
      and (select count(*) from public.payment_request_audit a where a.payment_request_id = pr.id) = 1
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
-           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid;
+           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'disbursed'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   select e.id into v_e167 from public.expenses e
     join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.ref = 'APC-PR-00167' and p.pinned_id = e.id
-   where e.payment_request_id = v_167;
+   where e.payment_request_id = v_167
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.site_id = (p.detail->>'site_id')::uuid and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+     and e.status = p.detail->>'status';
   if v_167 is null or v_e167 is null or (select count(*) from public.expenses where payment_request_id = v_167) <> 1 then
     raise exception 'b33 abort: APC-PR-00167 or its expense is not as pinned';
+  end if;
+  if (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+       where e.status = 'approved') <> 2 then
+    raise exception 'b33 abort: an existing expense is not approved';
   end if;
 
   if exists (select 1 from public.ndc_periods where site_id in (c_lc, c_kado)
@@ -148,8 +181,8 @@ begin
     raise exception 'b33 abort: an SPV month (Nov or Dec 2026) exists at Life Camp or Kado; correct it first';
   end if;
 
-  -- Reminders: every pinned reminder is still that reminder (request, title, recipient's role), and no other
-  -- unread action notice exists on the 12.
+  -- Reminders: every pinned reminder (read or not) is still that reminder (request, title, recipient's role), and no
+  -- other unread action notice exists on the 12.
   perform 1 from public.notifications n join ops.change_pins p on p.pinned_id = n.id
    where p.change_id = 'b33' and p.kind = 'reminder' for update of n;
   if (select count(*) from public.notifications n
@@ -255,13 +288,18 @@ begin
   end if;
 
   if (select count(*) from public.expenses where id = v_e199 and site_id = c_kado and amount = 88000
-        and expense_date = '2026-12-14' and category_id = c_mm) <> 1
+        and expense_date = '2026-12-14' and category_id = c_mm and status = 'approved') <> 1
      or (select count(*) from public.payment_requests where id = v_199 and site_id = c_kado and status = 'disbursed'
            and amount = 88000 and transaction_date = '2026-12-14' and client_fund is null) <> 1 then
     raise exception 'b33 abort: APC-PR-00199 or its expense did not move to Kado as intended';
   end if;
-  if (select count(*) from public.payment_requests where id = v_167 and client_fund is null and status = 'disbursed' and site_id = c_lc) <> 1 then
-    raise exception 'b33 abort: APC-PR-00167 fund not cleared';
+  if (select count(*) from public.payment_requests where id = v_167 and client_fund is null and status = 'disbursed' and site_id = c_lc
+        and transaction_date = '2026-11-16' and expense_category_id is null) <> 1
+     or (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+          where e.id = v_e167 and e.payment_request_id = v_167 and e.site_id = c_lc and e.amount = (p.detail->>'amount')::numeric
+            and e.expense_date = (p.detail->>'expense_date')::date and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+            and e.status = p.detail->>'status') <> 1 then
+    raise exception 'b33 abort: APC-PR-00167 fund not cleared, or it or its expense changed';
   end if;
 
   if (select count(*) from public.payment_request_audit where actor_name = c_actor and created_at = v_t) <> 26 then

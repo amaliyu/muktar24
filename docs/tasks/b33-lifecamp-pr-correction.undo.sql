@@ -1,4 +1,4 @@
--- b33 undo — DRAFT for review (v5). Run only with the MD's specific go-ahead, including the DELETE of the 12 expenses
+-- b33 undo — DRAFT for review (v6). Run only with the MD's specific go-ahead, including the DELETE of the 12 expenses
 -- that b33 created (AGENTS.md §7). One transaction; aborts if anything has changed or been linked since b33.
 -- Uses ops.change_pins: the reviewed pins (requests, 00199/00167 expenses) and the 12 'created' expense pins b33 wrote.
 -- Restores the business data exactly. Notices are never set back to unread (no email, MD 29 Dec).
@@ -11,7 +11,7 @@ declare
   c_mm    constant uuid := '1a8b39ac-edfb-42e1-96dc-fb0a4c8e5c76';
   c_pf    constant uuid := '8258bb37-8c04-4663-a013-5342ddaa7c75';
   c_rm    constant uuid := '239e1fdd-3b13-479a-bc96-bb6a1de0a89a';
-  c_seal  constant text := 'a21dec3b51c41de8dcd60eb67dd9e76c';
+  c_seal  constant text := '7c032ea493272f4680254b202332a5c6';
   c_actor constant text := 'Backfill b33 (Claude, MD go-ahead)';
   c_undo  constant text := 'Undo b33 (Claude, MD go-ahead)';
   v_u timestamptz := now();
@@ -24,7 +24,7 @@ begin
   lock table ops.change_pins in share row exclusive mode;
   lock table public.receipts, public.bank_transactions, public.bank_transaction_match_audit, public.daily_roster,
              public.material_receipts, public.vehicle_maintenance, public.vehicle_fuel_log, public.external_haulage_log,
-             public.stock_movements, public.pr_evidence_reminders in share mode;
+             public.stock_movements, public.pr_evidence_reminders, public.supplier_transactions in share mode;
 
   drop table if exists pg_temp.b33_und;
   create temp table b33_und (ref text primary key, amount numeric not null, bank_date date not null,
@@ -90,8 +90,9 @@ begin
     raise exception 'b33 undo abort: a request changed or was audited after b33';
   end if;
 
-  -- The 12 expenses: exactly the pinned ones, locked, and every column still as the posting trigger wrote it at b33.
-  perform 1 from public.expenses where id = any(v_exp_ids) for update;
+  -- The 12 created expenses and the two existing ones, locked; the 12 exactly the pinned ones, every column still as the
+  -- posting trigger wrote it at b33, and still as recorded in their created pins.
+  perform 1 from public.expenses where id = any(v_exp_ids) or id in (v_e199, v_e167) for update;
   select count(*), sum(e.amount) into v_n, v_sum
     from public.expenses e join public.payment_requests pr on pr.id = e.payment_request_id join pg_temp.b33_und t on t.ref = pr.reference
     join ops.change_pins p on p.change_id = 'b33' and p.stage = 'created' and p.pinned_id = e.id and p.ref = pr.reference
@@ -103,24 +104,30 @@ begin
      and e.status = 'approved' and e.approval_status = 'approved' and e.approved_by is null and e.receipt_url is null
      and e.approval_date in (v_t::date, (v_t at time zone 'UTC')::date, (v_t at time zone 'Africa/Lagos')::date)
      and e.ingestion_source = 'payment_request' and e.notes = 'Auto-created from ' || pr.reference
-     and e.daily_roster_id is null and e.payroll_run_id is null and e.payroll_line_id is null and e.truck_loading_log_id is null;
+     and e.daily_roster_id is null and e.payroll_run_id is null and e.payroll_line_id is null and e.truck_loading_log_id is null
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.category_id = (p.detail->>'category_id')::uuid;
   if v_n <> 12 or v_sum <> 487850
      or (select count(*) from public.expenses where payment_request_id = any(v_pr_ids)) <> 12 then
     raise exception 'b33 undo abort: the 12 expenses are not exactly as b33 created them';
   end if;
 
-  -- Nothing has been linked to the 12 requests or their expenses.
-  if exists (select 1 from public.receipts where expense_id = any(v_exp_ids))
-     or exists (select 1 from public.bank_transactions where matched_to_id = any(v_exp_ids) or matched_to_id = any(v_pr_ids))
-     or exists (select 1 from public.bank_transaction_match_audit where matched_to_id = any(v_exp_ids) or matched_to_id = any(v_pr_ids))
-     or exists (select 1 from public.daily_roster where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.material_receipts where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.vehicle_maintenance where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.vehicle_fuel_log where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.external_haulage_log where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.stock_movements where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.pr_evidence_reminders where payment_request_id = any(v_pr_ids)) then
-    raise exception 'b33 undo abort: a receipt, bank match, roster, stock, vehicle, haulage or evidence record is now linked';
+  -- Nothing has been linked to the 14 requests (beyond their own expenses) or to any of the 14 expenses.
+  if exists (select 1 from public.receipts where expense_id = any(v_exp_ids) or expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.supplier_transactions where linked_expense_id = any(v_exp_ids) or linked_expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.vehicle_maintenance where linked_expense_id = any(v_exp_ids) or linked_expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.bank_transactions where matched_to_id = any(v_exp_ids) or matched_to_id in (v_e199, v_e167)
+                  or matched_to_id = any(v_pr_ids) or matched_to_id in (v_199, v_167))
+     or exists (select 1 from public.bank_transaction_match_audit where matched_to_id = any(v_exp_ids) or matched_to_id in (v_e199, v_e167)
+                  or matched_to_id = any(v_pr_ids) or matched_to_id in (v_199, v_167))
+     or exists (select 1 from public.daily_roster where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.material_receipts where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.vehicle_maintenance where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.vehicle_fuel_log where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.external_haulage_log where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.stock_movements where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.pr_evidence_reminders where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167)) then
+    raise exception 'b33 undo abort: a receipt, supplier, bank match, roster, stock, vehicle, haulage or evidence record is now linked';
   end if;
 
   if exists (select 1 from public.ndc_periods where site_id in (c_lc, c_kado)
@@ -132,12 +139,15 @@ begin
         and transaction_date = '2026-12-14' and client_fund is null and expense_category_id = c_mm) <> 1
      or (select count(*) from public.expenses where payment_request_id = v_199) <> 1
      or (select count(*) from public.expenses where id = v_e199 and payment_request_id = v_199 and site_id = c_kado and amount = 88000
-           and expense_date = '2026-12-14' and category_id = c_mm) <> 1 then
+           and expense_date = '2026-12-14' and category_id = c_mm and status = 'approved') <> 1 then
     raise exception 'b33 undo abort: APC-PR-00199 or its expense is not as b33 left it';
   end if;
   if (select count(*) from public.payment_requests where id = v_167 and site_id = c_lc and status = 'disbursed' and amount = 57900
-        and client_fund is null and expense_category_id is null) <> 1
-     or not exists (select 1 from public.expenses where id = v_e167 and payment_request_id = v_167) then
+        and transaction_date = '2026-11-16' and client_fund is null and expense_category_id is null) <> 1
+     or (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+          where e.id = v_e167 and e.payment_request_id = v_167 and e.site_id = c_lc and e.amount = (p.detail->>'amount')::numeric
+            and e.expense_date = (p.detail->>'expense_date')::date and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+            and e.status = p.detail->>'status') <> 1 then
     raise exception 'b33 undo abort: APC-PR-00167 is not as b33 left it';
   end if;
 
@@ -194,7 +204,8 @@ begin
   if exists (select 1 from public.expenses where payment_request_id = any(v_pr_ids)) then
     raise exception 'b33 undo abort: an expense remains';
   end if;
-  if (select count(*) from public.expenses where id = v_e199 and site_id = c_lc) <> 1
+  if (select count(*) from public.expenses where id = v_e199 and site_id = c_lc and amount = 88000 and expense_date = '2026-12-14'
+        and category_id = c_mm and status = 'approved') <> 1
      or (select count(*) from public.payment_requests where id = v_199 and site_id = c_lc) <> 1 then
     raise exception 'b33 undo abort: APC-PR-00199 is not back at Life Camp';
   end if;

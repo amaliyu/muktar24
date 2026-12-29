@@ -3,7 +3,7 @@
 **Path:** red list (AGENTS.md §5: bulk correction of financial records; expense posting on disbursement)  
 **Writer:** Claude (database) · **Reviewer / second review:** ChatGPT, before the change is applied  
 **Branch:** `task/b33-lifecamp-pr-correction` · no app (Codex) work  
-**Version 5 (29 Dec 2026)**, after ChatGPT's review of v3 at `3affb53` and ChatGPT's advice on the refused pushes. v4 was never pushed; this version includes its changes.
+**Version 6 (29 Dec 2026)**, after ChatGPT's two reviews of v5 at `15288e8` (changes needed). v5 is kept below as the record of what changed since v3.
 
 **Files, in the order they run:**
 1. `b33-lifecamp-pr-correction.pins.sql`: migration A, `ops_change_pins_b33`. It creates the private `ops.change_pins` table and captures b33's pins (draft until applied).
@@ -14,26 +14,42 @@
 
 **No live record ids are in any of these files.** The only ids are fixed reference ids: the two site ids, the three category ids and the source bank account. The records b33 touches are identified by reference (APC-PR-…) and criteria. Their exact ids are captured into `ops.change_pins`.
 
-**Seal of b33's reviewed pins:** `a21dec3b51c41de8dcd60eb67dd9e76c`. This is the md5 of `string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id)` over the 46 reviewed pins: 14 requests, 30 reminders and 2 expenses. It was computed read-only from live tables on 29 Dec; reminder recipients are 12 MD, 12 accountant and 6 ICO. Migration B and the undo both abort unless the stored pins give exactly this seal.
+**Seal of b33's reviewed pins:** `7c032ea493272f4680254b202332a5c6` (v6; v5's was `a21dec3b…`). This is the md5 of `string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id)` over the 46 reviewed pins: 14 requests, 30 reminders and 2 expenses. It was computed read-only from live tables on 29 Dec; reminder recipients are 12 MD, 12 accountant and 6 ICO, all unread. v6 pins also record each request's attachment count (0 today) and each existing expense's status, and pin the reminders whether read or not. Migration A, migration B and the undo all abort unless the stored pins give exactly this seal.
 
 **Hashes.** The test file loads the three bodies unchanged as `pg_temp` functions. Each body is the text between the `do $…$` line and its closing line, without the trailing newline. Its md5:
-- pins capture body (`$b33p$`): `9dc1f03d6008e8d540572c01ce894720`;
-- migration body (`$b33$`): `2cb9169c0b9a973cfffcb84bdf20c3d1`;
-- undo body (`$b33u$`): `3e75e105cea08aa78f2705af04175224`.
+- pins capture body (`$b33p$`): `a280d304e73051b1b472105b399075ab`;
+- migration body (`$b33$`): `2a355a546077341fb6f7f525315646a1`;
+- undo body (`$b33u$`): `cb40e64d68e106d39429346b19e1ab46`.
 
 Whole-file md5:
-- `.pins.sql`: `7edfa7e593228a17e47ce493b8c8296d`;
-- `.pins-check.sql`: `f261cfa21ef20556b0b128a172771857`;
-- `.sql`: `e835f769408b00452bbb81a6fbd72d7d`;
-- `.undo.sql`: `e2f89f59eac8c15139a6e3e69d673f7b`.
+- `.pins.sql`: `e6bf088f35ac0e193824c6faf2ae49d7`;
+- `.pins-check.sql`: `fb848dc8c4532ff22dfa9df96c22b8a1`;
+- `.sql`: `923711a2936f8231bf70570efdf43b97`;
+- `.undo.sql`: `ffa23baad26f42e35358510e530d4056`.
 
 After applying, each `db/` record file is checked byte-for-byte against its live `statements[1]`, a separate check.
 
-## What changed since v3 (ChatGPT findings at 3affb53, and the push refusals)
+## What changed in v6 (ChatGPT findings at 15288e8)
+
+| Finding | v6 |
+| --- | --- |
+| 1. 00199 and 00167 unprotected both ways | Migration B now locks both existing expenses `FOR UPDATE` before checking them. It compares each with its pin (amount, date, site, category, status) and checks the request's live latest audit status and attachment count. It aborts on any roster, material, vehicle, fuel, haulage, stock, evidence or bank link on **all 14** requests, and any receipt, supplier, vehicle or bank link on the two expenses. So a roster wrongly linked to 00199 before the move stops b33. The undo does the same at Kado (a Kado roster linked to 00199 blocks it). It also checks 00167's request date and 00199's expense status. Postconditions check that 00167 and its expense are unchanged. Tested: S4g, S4h, S4i, S5f, S5j. |
+| 2. Undo could orphan evidence | `supplier_transactions.linked_expense_id` and `vehicle_maintenance.linked_expense_id` are now checked in A, B and the undo, and `supplier_transactions` is locked. The undo also checks each created expense against its created pin (amount, date, category). Tested: S5g, S5h, S5i. A write blocked by the undo's locks can still resume after it commits (for example a receipt upload against a deleted expense, as no FK points to `expenses`). So the undo now has a procedure: a quiet window, then a read-only orphan check on the 12 created ids straight after and again the next morning (see Undo). |
+| 3. Daily summary across the commit; 00187 | The 06:30 UTC (07:30 Lagos) summary reads committed data. If it ran while B held its locks, it could queue the old prompts. Clearing the 30 reminders also moves the funded, possibly duplicate 00187 into the accountant's displayed summary list (ChatGPT's projection). Gates now: the DOXIX accountant login is switched off before B (MD), which stops all accountant summaries and alerts; B runs outside 06:20–06:50 UTC; and email pending/sending is checked before and after. The test now reports 00187's presence in each summary. b33 does not touch 00187 or its notices. |
+| 4. Queued "Paid from" edit after commit | An edit waiting on B's row lock (for example `set_payment_request_client_fund` on 00198) resumes after commit and could put a fund back. Gate: a read-only post-commit check of category, fund and site on the 14. If anything differs, stop and report; the fix would be its own change. |
+| Access boundary | Corrected: besides `postgres`, the platform roles `supabase_read_only_user` and `supabase_etl_admin` inherit `pg_read_all_data` with BYPASSRLS. So they can read the pins, as they can already read every public table the pins are taken from. The pins hold no data those roles cannot already read. **MD to accept this boundary.** A now also revokes `service_role`. The test checks effective privileges for `anon`, `authenticated`, `authenticator` and `service_role` (none), owner `postgres`, RLS on and 0 policies. The API's exposed-schema list is not in `authenticator`'s `rolconfig` and could not be checked from here: this session cannot reach the API. Grants deny every API role regardless. |
+| Seal inside A | A now asserts the seal itself, so a record that changed after review leaves no capture committed (S0c). Reminders are pinned whether read or not, so someone reading their bell before A does not break the seal (S0b). |
+| B reads live audit status | B checks the latest audit row's live `new_status`, not only the pinned one. |
+| Attachments | Consistent rule: before B, any new attachment on the 14 stops B (pinned count, S4j), so new evidence is looked at first. After B, attachments are allowed. The undo neither needs nor removes them, and lists them in its report. |
+| S6 | Removed. It switched the real accountant login off inside the rollback. The trigger then touches the auth ban and sessions, rolled back but real. Once the MD switches DOXIX off, the live state is tested directly. |
+| Spec corrections | Ten tables have a foreign key to `payment_requests`; none points to `expenses`. Untagged rises. 00199's receipt can be uploaded by the MD or an authorised accountant, not the Kado manager. WhatsApp approval is the general practice, not shown for each of the 12. The push refusals were most likely caused by the live ids (not confirmed). Other operating requests at Life Camp: 8, ₦486,000. |
+| Retention | The 46 reviewed and 12 created pins stay restricted through the undo and audit period. Archiving or removing only b33's rows later is a separate tracked MD decision. The shared table is never emptied. |
+
+## What changed in v5 (since v3: ChatGPT findings at 3affb53, and the push refusals)
 
 | Finding | v5 |
 | --- | --- |
-| Pushes refused (29 Dec) | v4 listed 30 notification ids, audit and expense ids, and per-request fingerprints, and its pushes were refused as sensitive information. ChatGPT diagnosed the live ids as the cause. **MD, 29 Dec ("Yes"): hold them in a restricted database snapshot, made reusable, and send the table and b33 for one review.** `ops.change_pins` is private: the schema and table grant nothing to `public`, `anon` or `authenticated`, RLS is on, and the schema is not exposed to the API. Tested: no schema usage for `anon` or `authenticated`, and no table select for `anon`, `authenticated` or `service_role`. Migration A captures the pins by criteria, checks each against the reviewed state, and aborts on any difference. The repo holds only the seal. Migration B checks the seal, the counts (14/30/2) and that no `created` pins exist. It locks `ops.change_pins`, and records the 12 expenses it creates as `created` pins, which the undo deletes by id. A tampered pin aborts the change (tested). |
+| Pushes refused (29 Dec) | v4 listed 30 notification ids, audit and expense ids, and per-request fingerprints, and its pushes were refused as sensitive information. ChatGPT diagnosed the live ids as the most likely cause; v5's push then went through, which supports this but does not prove it. **MD, 29 Dec ("Yes"): hold them in a restricted database snapshot, made reusable, and send the table and b33 for one review.** `ops.change_pins` is private: the schema and table grant nothing to `public`, `anon` or `authenticated`, RLS is on, and the schema is not exposed to the API. Tested: no schema usage for `anon` or `authenticated`, and no table select for `anon`, `authenticated` or `service_role`. Migration A captures the pins by criteria, checks each against the reviewed state, and aborts on any difference. The repo holds only the seal. Migration B checks the seal, the counts (14/30/2) and that no `created` pins exist. It locks `ops.change_pins`, and records the 12 expenses it creates as `created` pins, which the undo deletes by id. A tampered pin aborts the change (tested). |
 | E. Undo could remove a cost that later work depends on | The undo takes `SHARE` locks on every table that can link to these requests or their expenses (receipts, bank transactions and match audit, rosters, material receipts, vehicle maintenance and fuel, external haulage, stock movements, evidence reminders), so no new link can appear while it runs. It aborts if any link exists. It locks the 12 expenses `FOR UPDATE` and checks every column against what the posting trigger wrote: `updated_at` null, notes, approval fields, roster/payroll/loading links null. Original categories are restored by literal id, never by name. It deletes only the 12 `created` pins' expenses, by id. Tested: a receipt, roster link, bank match (a synthetic bank line), expense edit or 00199 edit each blocks the undo. |
 | D. Undo could email obsolete prompts; read prompts stay in the bell | The undo **never sets a notice back to unread** (MD, 29 Dec: no email to the accountant). The reminders b33 marks read stay read. Tested: after the change, and after change plus undo, none of the 14 requests appears in the next daily summary for the MD, ICO or accountant. Before, 5 appeared in the accountant's. If the MD switches the DOXIX login off first, the change creates no accountant notice at all (tested). Read notices still show in a person's bell list, which is a general app display matter (follow-up). |
 | C. Exact approved records and the accounting period | Each of the 14 is pinned to its reviewed identity: md5 of id, reference, purpose, requester, creation time, amount, method and site. Payee and bank details are left out of the hash on purpose (AGENTS §3). They can't change unnoticed: app users can update a request only in `draft` (its owner) or `queried` (owner or MD), so a payee edit needs a recall, which adds an audit row. Each is also pinned to its approval history: the audit count (2 for the 12, 1 for 00199 and 00167) and the id of the latest audit row, which for the 12 ends in `md_approved`. A recall, edit or reapproval aborts the change. The 30 reminders are pinned with their title, type and recipient's role; any other unread action notice on the 12 aborts it (tested). 00199's and 00167's expenses are pinned too. `ndc_periods` is locked `ACCESS EXCLUSIVE` first, in both the change and the undo, so a concurrent `compute_ndc_period` (whose first read is `ndc_periods`) waits and then sees the result. The temp-table drops are `pg_temp`-qualified. |
@@ -112,7 +128,7 @@ Untagged moves because 00199 leaves (−₦88,000), and the 12 (+₦487,850) and
 **SPV:** Machine Maintenance and Production Fuel are deductible in Term Sheet V2, whatever the fund label. But Life Camp has **no `site_pool_terms` row** and no `ndc_periods`, so these costs count in the SPV only once Life Camp's terms are assigned. That is a separate SPV setup task (terms, monthly reserve, depreciation; MD, 29 Dec). Kado has terms and no NDC months.
 
 **Retrospective entry (stated, not guessed):**
-- All 12 bank dates fall before the request's in-app MD approval. Two also fall before the request was created in the app (Lagos dates). These payments were approved on WhatsApp and entered in the app afterwards (master plan §13, payment requests in WhatsApp groups).
+- All 12 bank dates fall before the request's in-app MD approval. Two also fall before the request was created in the app (Lagos dates). Requests at the client sites are usually raised and approved on WhatsApp and entered in the app afterwards (master plan §13, payment requests in WhatsApp groups). That is the general practice; the WhatsApp approval of each of the 12 has not been checked.
 - Each of the 12 has different ICO and MD approvers in the app.
 - `execution_channel` is null on all 101 disbursed requests, so b33 leaves it null too.
 - The evidence for the payment is the MD's bank trace, not the app approval.
@@ -120,7 +136,7 @@ Untagged moves because 00199 leaves (−₦88,000), and the 12 (+₦487,850) and
 **APC-PR-00199 after the move:**
 - Its Life Camp requester is site-locked, so under `payment_requests_assigned_site` they no longer see it. That keeps site isolation and is intended.
 - It has no attachment and is not paid to the requester, so no evidence is due.
-- If a receipt is wanted later, the Kado site manager or the MD uploads it.
+- If a receipt is wanted later, the MD or an authorised accountant uploads it (b32: the Kado manager is neither its requester nor an authorised uploader).
 - Its one old unread Life Camp "check" notice is left as is: it is outside the 14-day summary window, so it sends no email.
 
 ## Database contract (verified live, 29 Dec)
@@ -132,14 +148,18 @@ Untagged moves because 00199 leaves (−₦88,000), and the 12 (+₦487,850) and
 - every id is `gen_random_uuid()`;
 - `expenses.payment_request_id` is unique.
 
-**Links to requests and expenses** (none has a foreign key, hence the locks):
-- `receipts.expense_id`;
-- `bank_transactions.matched_to_id` and `bank_transaction_match_audit.matched_to_id`;
-- `daily_roster.payment_request_id`;
-- `material_receipts`, `vehicle_maintenance`, `vehicle_fuel_log`, `external_haulage_log`, `stock_movements` and `pr_evidence_reminders`, each through `payment_request_id`;
-- `payment_request_attachments`. Attachments are allowed: the undo neither needs nor removes them.
+**Links to requests** (ten tables have a foreign key to `payment_requests`: `expenses`, `daily_roster`, `material_receipts`, `vehicle_maintenance`, `vehicle_fuel_log`, `external_haulage_log`, `stock_movements`, `pr_evidence_reminders`, `payment_request_attachments`, `payment_request_audit`):
+- every one of these except `expenses`, attachments and the audit is a link b33 must not cross;
+- also `bank_transactions.matched_to_id` and `bank_transaction_match_audit.matched_to_id` (no foreign key);
+- attachments: before B, any new one stops B; after B they are allowed.
 
-None exists on the 12 today. Nothing on `payment_requests` has a web or mail side effect.
+**Links to expenses** (no foreign key points to `expenses`, hence the locks and the post-undo check):
+- `receipts.expense_id`;
+- `supplier_transactions.linked_expense_id`;
+- `vehicle_maintenance.linked_expense_id`;
+- `bank_transactions.matched_to_id` and `bank_transaction_match_audit.matched_to_id`.
+
+None of these exists on the 14 requests or the two existing expenses today (read-only check, 29 Dec). Nothing on `payment_requests` has a web or mail side effect.
 
 **Triggers fired** (bodies read live):
 - `payment_request_guard`;
@@ -169,24 +189,32 @@ None exists on the 12 today. Nothing on `payment_requests` has a web or mail sid
 1. **Create** schema `ops` and table `ops.change_pins`:
    - columns `change_id`, `stage` (`reviewed` or `created`), `kind`, `ref`, `pinned_id`, `detail` (jsonb) and `captured_at`;
    - primary key (`change_id`, `kind`, `pinned_id`);
-   - all privileges revoked from `public`, `anon` and `authenticated` on both the schema and the table, and RLS on with no policies. So only `postgres` (and superusers) can read it.
-   - It is reusable: later corrections add rows under their own `change_id`.
-2. **Capture b33's pins**, under `FOR UPDATE` on the 14 requests. Any difference aborts:
+   - all privileges revoked from `public`, `anon`, `authenticated` and `service_role` on both the schema and the table, and RLS on with no policies;
+   - who can read it: `postgres`, and the platform roles holding `pg_read_all_data` (`supabase_read_only_user`, `supabase_etl_admin`), which can already read every public table the pins come from;
+   - it is reusable: later corrections add rows under their own `change_id`.
+2. **Capture b33's pins**, under `FOR UPDATE` on the 14 requests. Any difference aborts and nothing is kept:
    - no b33 pins yet;
-   - 14 `request` pins: id, audit count, latest audit id and status, and the identity md5 (no payee or bank details). The 12 must be in the reviewed state (as in the precondition below) with 2 audit rows, the latest `md_approved`. 00199 and 00167 must be disbursed as listed, each with 1 audit row;
-   - 30 `reminder` pins: the unread `action_required` notices on the 12 with the three reminder titles, each with title, type and recipient's role. The split must be 12 / 12 / 6;
-   - 2 `expense` pins: the one expense each of 00199 and 00167, with amount, date, site and category;
-   - 46 pins in all.
-3. **Then, read-only:** the stored pins must give the seal `a21dec3b51c41de8dcd60eb67dd9e76c` (`.pins-check.sql`, last query). If not, stop: the live records changed after review, and b33 must be re-reviewed.
+   - 14 `request` pins: id, audit count, latest audit id and status, identity md5 (no payee or bank details) and attachment count. The 12 must be in the reviewed state (as in the precondition below) with 2 audit rows, the latest `md_approved`. 00199 and 00167 must be disbursed as listed, each with 1 audit row;
+   - 30 `reminder` pins: the `action_required` notices on the 12 with the three reminder titles, read or not, each with title, type and recipient's role. The split must be 12 / 12 / 6;
+   - 2 `expense` pins: the one expense each of 00199 and 00167, with amount, date, site, category and status;
+   - 46 pins in all;
+   - no link of any kind (listed above) on the 14 requests or the two expenses;
+   - **the captured pins give the seal** `7c032ea493272f4680254b202332a5c6`.
+3. **Then, read-only:**
+   - the stored pins give the same seal (`.pins-check.sql`, last query);
+   - effective privileges on `ops` and `ops.change_pins` for `anon`, `authenticated`, `authenticator` and `service_role` are none, the owner is `postgres`, RLS is on and there are no policies. If any check fails, stop and report.
 
 ## Migration B `b33_lifecamp_pr_backfill` (`.sql`, one transaction)
 
-0. **Lock** `ndc_periods` in `ACCESS EXCLUSIVE` mode and `ops.change_pins` in `SHARE ROW EXCLUSIVE` mode.
+0. **Lock:**
+   - `ndc_periods` in `ACCESS EXCLUSIVE` mode;
+   - `ops.change_pins` in `SHARE ROW EXCLUSIVE` mode;
+   - every link table (receipts, bank transactions and match audit, rosters, material receipts, vehicle maintenance and fuel, external haulage, stock movements, evidence reminders, supplier transactions, request attachments) in `SHARE` mode, so no new link appears while B runs. B's own triggers are not blocked by its own locks.
 1. **Pins:**
    - the stored reviewed pins give the seal;
    - they are exactly 14 requests, 30 reminders and 2 expenses;
    - no `created` pins exist, so a repeat run aborts.
-2. **Preconditions,** under `FOR UPDATE` on the pinned requests and reminders. Any drift aborts.
+2. **Preconditions,** under `FOR UPDATE` on the pinned requests, the two existing expenses and the pinned reminders. Any drift aborts.
    - The request table is 12 rows, ₦487,850.
    - No audit row on the 14 mentions b33.
    - The three category ids still carry their names and are active. The source account is active. Both sites exist.
@@ -196,12 +224,13 @@ None exists on the 12 today. Nothing on `payment_requests` has a web or mail sid
      - is not paid to the requester; `order_item_id`, bank, date and `evidence_due_on` are null;
      - has the "now" category id and fund;
      - matches its pinned identity md5;
-     - has its pinned audit count (2), and its latest audit row is the pinned one.
-   - Nothing is linked to the 12, in any table listed above, including any expense.
-   - 00199 is the pinned record, matches its md5, has its 1 pinned audit row, and is disbursed ₦88,000 at Life Camp, Machine Maintenance, dated 14 Dec, fund null. Its one expense is the pinned one, with those values.
-   - 00167 is the pinned record, matches its md5, has its 1 pinned audit row, and is disbursed ₦57,900 at Life Camp, uncategorised, dated 16 Nov, fund diesel. Its one expense is the pinned one.
+     - has its pinned audit count (2), its latest audit row is the pinned one, and that row's live status is `md_approved`;
+     - has its pinned attachment count.
+   - The 12 have no expense yet. No roster, material, vehicle, fuel, haulage, stock, evidence or bank record is linked to any of the 14. No receipt, supplier, vehicle or bank record is linked to 00199's or 00167's expense.
+   - 00199 is the pinned record, matches its md5, has its 1 pinned audit row (live status `disbursed`) and its pinned attachment count, and is disbursed ₦88,000 at Life Camp, Machine Maintenance, dated 14 Dec, fund null. Its one expense is the pinned one and matches its pin (amount, date, site, category, status `approved`).
+   - 00167 is the pinned record, matches its md5, has its 1 pinned audit row (live status `disbursed`) and its pinned attachment count, and is disbursed ₦57,900 at Life Camp, uncategorised, dated 16 Nov, fund diesel. Its one expense is the pinned one and matches its pin.
    - No non-voided Nov or Dec 2026 `ndc_periods` row at either site.
-   - All 30 pinned reminders still exist as reminders on the same request, with the pinned title, type and recipient's role. No other unread action notice exists on the 12.
+   - All 30 pinned reminders (read or not) still exist as reminders on the same request, with the pinned title, type and recipient's role. No other unread action notice exists on the 12.
    - The number of active accountants is read, not assumed.
 3. **Fields:** category id, fund (set to none), bank account and bank date on the 12.
 4. **Status, for each request:**
@@ -216,8 +245,8 @@ None exists on the 12 today. Nothing on `payment_requests` has a web or mail sid
 10. **Postconditions:**
     - the 12 are disbursed with bank, date, site, category and no fund, ₦487,850;
     - exactly 12 new expenses (one each) at Life Camp, each with the request amount, the bank date and the new category, created now;
-    - 00199 and its expense are at Kado, unchanged otherwise;
-    - 00167 has no fund;
+    - 00199 and its expense are at Kado, unchanged otherwise (the expense still `approved`);
+    - 00167 has no fund, and it and its expense are otherwise unchanged;
     - 26 audit rows;
     - nothing closed;
     - no unread action notice was created, and no pinned reminder is unread;
@@ -231,16 +260,16 @@ Run only on the MD's instruction, with his **specific approval of the DELETE of 
    - `ndc_periods` in `ACCESS EXCLUSIVE` mode;
    - `ops.change_pins` in `SHARE ROW EXCLUSIVE` mode;
    - the link tables in `SHARE` mode;
-   - the pinned requests and the 12 created expenses `FOR UPDATE`.
+   - the pinned requests, the 12 created expenses and the two existing expenses `FOR UPDATE`.
 2. **Pins:** the reviewed pins still give the seal, and there are exactly 12 `created` pins.
 3. **Find b33's time** from its 26 audit rows, which must share one time.
 4. **Abort if anything changed since b33:**
    - any of the 12 is not as b33 left it, including exactly 4 audit rows;
    - any audit row on the 14 is later than b33;
-   - the expenses on the 12 are not exactly the 12 created pins, or any column differs from the posting trigger's values, including `updated_at` being non-null;
-   - any link exists in the tables above;
+   - the expenses on the 12 are not exactly the 12 created pins, or any column differs from the posting trigger's values (including `updated_at` being non-null) or from its created pin (amount, date, category);
+   - any link exists to the 14 requests or the 14 expenses, in any table listed above, including supplier transactions and vehicle maintenance by `linked_expense_id`;
    - an SPV month for Nov or Dec 2026 exists at either site;
-   - 00199 (with its pinned expense) or 00167 is not as left;
+   - 00199 and its expense are not as left (expense status `approved`), or 00167 is not as left (request date 16 Nov; expense as pinned);
    - the undo was already run.
 5. **Delete the 12 expenses** by their pinned ids.
 6. **Restore the 12:** with the guard on, back to `md_approved`, with null bank and date, the original category ids and the original funds. One `b33_undo` audit row each.
@@ -256,6 +285,13 @@ Run only on the MD's instruction, with his **specific approval of the DELETE of 
     - no unread notice was created;
     - nothing was emailed.
 
+**Undo procedure.** The undo's locks stop new links while it runs, but a write that was waiting on them resumes after it commits, for example a receipt upload aimed at a now-deleted expense. No foreign key points to `expenses` to stop that. So:
+1. the MD asks staff to stay off Payment Requests, Expenses and Bank for the few minutes it takes;
+2. the undo runs outside 06:20–06:50 UTC;
+3. a read-only check that no receipt, supplier transaction, vehicle record or bank line points to any of the 12 created ids runs straight after, and again the next morning. Anything found is reported to the MD.
+
+Attachments added to the 12 after b33 are kept and counted in that report.
+
 ## Tests (`b33-lifecamp-pr-correction.test.sql`)
 
 The test file is one DO block that ends with `raise exception 'TEST_RESULTS %'`. If `ops.change_pins` does not exist yet, the block first runs migration A's statements and capture inside itself; otherwise it uses the live pins. Each scenario then runs in its own subtransaction and is rolled back before the next. Nothing survives:
@@ -264,12 +300,41 @@ The test file is one DO block that ends with `raise exception 'TEST_RESULTS %'`.
 - the web-request queue was 0 before and after;
 - nothing reached `email_outbox`.
 
-Run on 29 Dec as `postgres`, which bypasses RLS. Every result matched v4's run, apart from the abort wording that now names the pins.
-- **First run:** S4e's result line hit a bug in the test code itself (`= any((subquery))` compared a uuid with a uuid array), so it was fixed in the file.
-- **Second run, of the complete corrected file as committed:** S0 and all 15 scenarios gave the results below.
-- **Afterwards, read-only:** no `ops` schema or table existed. Audit rows (454), expenses (732) and the outbox (322) were as before, and the requests were still `md_approved`.
+Run as `postgres`, which bypasses RLS. **v6 results: not yet run.** The first run's database prompt timed out with no answer; results will be added here before review.
 
-**S0, the pins:** captured inside the block; 14 requests, 30 reminders, 2 expenses; **seal matches**; RLS on; no schema usage or select for `anon` or `authenticated`, and no select for `service_role`.
+**Scenarios in v6:**
+- **S0:** the pins captured inside the block, with the seal and the effective-privilege checks.
+- **S0b:** a reminder read before capture leaves the seal unchanged.
+- **S0c:** a request edited before capture makes the capture itself abort.
+- **S1:** the change on its own, with before/after totals, funds, notices, audit and daily-summary mentions (now including 00187).
+- **S2:** change then undo, with everything restored, now including 00199's expense.
+- **S3:** the ordinary path is unchanged.
+- **S4a–S4j, the change's guards:**
+  - run twice;
+  - amount drift;
+  - history drift;
+  - an unpinned notice;
+  - a reminder already read (passes);
+  - a tampered pin;
+  - a Life Camp roster linked to 00199;
+  - 00167's expense amount changed;
+  - 00199's expense status changed;
+  - a new attachment.
+- **S5a–S5j, the undo's guards:**
+  - a receipt;
+  - a roster link;
+  - an expense edit;
+  - a synthetic bank match;
+  - 00199's expense edited;
+  - a Kado roster linked to 00199;
+  - a synthetic supplier transaction linked to a created expense;
+  - a synthetic vehicle record linked to a created expense;
+  - a created pin's detail edited;
+  - 00167's expense date edited.
+
+S6 (accountant switched off inside the rollback) is removed; see the v6 table.
+
+**v5 results (29 Dec, for the record).** S0 and 15 scenarios passed on the v5 files; afterwards no `ops` schema existed and counts were unchanged. v5's S1 and S2 figures follow. v6 must reproduce them.
 
 **S1, the change on its own:** every check inside the change passed.
 
@@ -328,22 +393,21 @@ Also:
 | 00161's expense notes edited | "the 12 expenses are not exactly as b33 created them" |
 | 00199's expense amount changed | "APC-PR-00199 or its expense is not as b33 left it" |
 
-**S6, accountant login switched off** (inside the rolled-back subtransaction): the change passes with 0 accountant notices, 0 pending alerts and 0 unread action notices created.
-
 **Not verified:**
 - **A delayed undo in a separate transaction**, with committed changes in between. One rolled-back block shares a single `now()`, so this can't be run here. The undo finds b33's rows by b33's audit time, and every intervening-change case was exercised inside the block.
 - **The bank statements and trace sheet against the bank.** The dates come from the MD's trace.
 - **Real per-role API and screen behaviour**, since the connector is `postgres`.
 - **The production state at apply time.** Every precondition is re-checked then, and the seal check stops b33 if anything moved between review and capture.
-- **Access to `ops.change_pins` through the API.** The schema is not in the API's exposed schemas and has no grants; tested only as catalog privileges.
+- **Access to `ops.change_pins` through the API.** No API role has any privilege on it (catalog check). The API's exposed-schema list could not be read from here.
+- **Competing writers in separate transactions** (a "Paid from" edit or an upload waiting on a lock). These are covered by the post-commit checks in the gates, not by the test.
 
 ## Affected roles
 
-No change to any app role, RLS policy, grant or function on app tables. The new `ops` schema and `ops.change_pins` table grant nothing to `anon`, `authenticated` or `service_role`, so no app role or screen can see them. These screens show new statuses and costs:
+No change to any app role, RLS policy, grant or function on app tables. The new `ops` schema and `ops.change_pins` table grant nothing to `anon`, `authenticated`, `authenticator` or `service_role`, so no app role or screen can see them. Platform read-only roles can read them, as they read every table (MD to accept). These screens show new statuses and costs:
 - Payment Requests;
 - Expenses;
 - site cost views;
-- the Bilaad client-fund statement, which will show no diesel spent and a lower untagged/operating mix.
+- the Bilaad client-fund statement, which will show no diesel spent, operating unchanged and untagged higher (₦545,750).
 
 **Final check:** after applying, the MD opens Life Camp's payment requests, the site cost view and the client-fund statement on production, for real work only. The task stays open on `NOW.md` until then.
 
@@ -362,12 +426,13 @@ No change to any app role, RLS policy, grant or function on app tables. The new 
 
 - **b34:** Life Camp labour reconciliation and linking (red list).
 - **"Production tools & consumables" heading,** added to Term Sheet V2's deductible list; then move 00161 and 00179 to it.
-- **Default client-fund rule** to follow the MD's 29 Dec rule: only Addendum items on Bilaad's funds, and APCL-paid diesel left off until U.K AND CO is settled. Review the other operating-tagged requests too: 9 requests, ₦492,000 on 29 Dec (4 paid ₦117,500, 5 approved ₦374,500).
-- **Life Camp SPV setup:** terms, monthly reserve, depreciation.
+- **Default client-fund rule** to follow the MD's 29 Dec rule: only Addendum items on Bilaad's funds, and APCL-paid diesel left off until U.K AND CO is settled. Review the other operating-tagged requests too (29 Dec): at Life Camp 8 requests, ₦486,000 (4 paid ₦117,500, 4 MD-approved ₦368,500); and one Kado request, ₦6,000, MD-approved, tagged operating although Kado has no Bilaad fund.
+- **Life Camp SPV setup:** terms, monthly reserve, depreciation. Note that 00167's ₦57,900 diesel expense has no category, so the monthly calculation leaves it out even after terms are set. Decide its category then; b33 does not change it.
+- **APC-PR-00187** (funded ₦113,400, possible duplicate of 00183): once b33 clears the other prompts, it is the accountant's next 'ready to disburse' item. Keep it on hold until the MD decides.
 - **"Record a past payment" step** (MD only; bank date and account; no prompts) (MD, 29 Dec).
 - **Bell display:** read action notices still show with "Action Required" and a View link. Consider dimming them or hiding read ones after a period.
 - **`create_expense_on_disbursement`** is SECURITY DEFINER with no `search_path`. This is an AGENTS §7 gap, left for the search-path task.
-- **MD action:** switch off the DOXIX CONSULTS login, so the app stops emailing them. Doing it before b33 is applied also means b33 creates no accountant notices.
+- **MD action, before B (gate 3):** switch off the DOXIX CONSULTS login in User Management, so the app stops emailing them. b33 then creates no accountant notices, and 00187 reaches no summary. Side effect: until a new accountant login exists, no one gets 'ready to disburse' prompts.
 
 ## Out of scope / do not touch
 
@@ -380,21 +445,27 @@ No change to any app role, RLS policy, grant or function on app tables. The new 
 
 ## Gates
 
-1. **ChatGPT second review** of v5: the pins table and capture, the seal, the spec, migration B, the undo and the test results (red list).
-2. **MD go-ahead** for migration A, then migration B. Already decided by the MD:
+1. **ChatGPT second review** of v6: the pins table and capture, the seal, the spec, migration B, the undo and the test results (red list).
+2. **MD go-ahead** for migration A, then migration B, and **acceptance of the access boundary**: platform read-only roles can read the pins. Already decided by the MD:
    - categories (25 Dec);
    - funds, reminders, diesel and the pins design (29 Dec).
 
    The undo's DELETE needs its own approval, and only if the undo is ever run.
-3. **Claude**, in this order:
+3. **Before B:**
+   - the MD switches the DOXIX CONSULTS login off;
+   - Claude confirms read-only that there are 0 active accountants, 0 pending alerts on the 14, and nothing queued or sending in `email_outbox`.
+4. **Claude**, in this order:
    1. re-runs the test block;
    2. applies migration A unchanged;
-   3. runs the read-only seal check on the stored pins. If it does not give the seal, stops and reports;
+   3. runs the read-only seal and privilege checks on the stored pins. If either fails, stops and reports;
    4. re-runs the test block (now on the live pins);
-   5. applies migration B unchanged;
-   6. records both in a `db/` PR: byte-identical to live (md5), with a dated master plan section.
-4. **ChatGPT second review** of the record PR.
-5. **Read-only production check:**
+   5. applies migration B unchanged, outside 06:20–06:50 UTC;
+   6. straight after, read-only:
+      - category, fund, site and status of the 14 are as intended (no queued edit put a fund back);
+      - `email_outbox` and pending alerts are as before;
+   7. records both in a `db/` PR: byte-identical to live (md5), with a dated master plan section.
+5. **ChatGPT second review** of the record PR.
+6. **Read-only production check:**
    - statuses, expense totals, fund totals, notice states;
    - `email_outbox` and the next daily summary.
 

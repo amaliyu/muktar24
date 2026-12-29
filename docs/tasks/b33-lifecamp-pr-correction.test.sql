@@ -1,8 +1,8 @@
--- b33 rolled-back tests (AGENTS.md §7), v5. One DO block; ends with raise exception, so nothing is kept.
+-- b33 rolled-back tests (AGENTS.md §7), v6. One DO block; ends with raise exception, so nothing is kept.
 -- If ops.change_pins does not exist yet, the pins migration (DDL and capture) is run first inside this block; otherwise
 -- the live pins are used. The capture, b33 and undo bodies are loaded unchanged as pg_temp functions; each scenario runs
 -- in its own subtransaction and is rolled back before the next. No live record ids appear in this file.
--- Body md5 (text between the do quotes): pins 9dc1f03d6008e8d540572c01ce894720, b33 2cb9169c0b9a973cfffcb84bdf20c3d1, undo 3e75e105cea08aa78f2705af04175224.
+-- Body md5 (text between the do quotes): pins a280d304e73051b1b472105b399075ab, b33 2a355a546077341fb6f7f525315646a1, undo cb40e64d68e106d39429346b19e1ab46.
 do $t$
 declare res jsonb := '{}'; v_msg text; b jsonb; a jsonb; v_md uuid; v_seal text;
 begin
@@ -13,6 +13,7 @@ declare
   c_pf    constant uuid := '8258bb37-8c04-4663-a013-5342ddaa7c75';
   c_rm    constant uuid := '239e1fdd-3b13-479a-bc96-bb6a1de0a89a';
   c_titles constant text[] := array['Payment request awaiting your approval','Payment request ready to fund','New payment request to check'];
+  c_seal  constant text := '7c032ea493272f4680254b202332a5c6';  -- the reviewed seal (pins-check.sql, 29 Dec)
   v_n int;
 begin
   if exists (select 1 from ops.change_pins where change_id = 'b33') then
@@ -40,7 +41,8 @@ begin
            'last_audit',  (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id order by a.created_at desc, a.id desc limit 1),
            'last_status', (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id order by a.created_at desc, a.id desc limit 1),
            'id_md5', md5(concat_ws('|', pr.id, pr.reference, pr.purpose, pr.requested_by,
-                                   extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)))
+                                   extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)),
+           'attachments', (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id))
     from public.payment_requests pr
    where pr.reference in (select ref from pg_temp.b33_pin) or pr.reference in ('APC-PR-00167', 'APC-PR-00199');
   get diagnostics v_n = row_count;
@@ -65,7 +67,8 @@ begin
     raise exception 'b33 pins abort: APC-PR-00199 or APC-PR-00167 is not in the reviewed state';
   end if;
 
-  -- The obsolete reminders on the 12 (MD 29 Dec: mark read, not delete): 12 + 12 + 6 = 30.
+  -- The obsolete reminders on the 12 (MD 29 Dec: mark read, not delete): 12 + 12 + 6 = 30. Pinned whether read or not,
+  -- so someone reading their bell before the capture does not change the seal; b33 marks read those still unread.
   insert into ops.change_pins (change_id, stage, kind, ref, pinned_id, detail)
   select 'b33', 'reviewed', 'reminder', pr.reference, n.id,
          jsonb_build_object('title', n.title, 'type', n.type, 'recipient_role', up.role)
@@ -73,7 +76,7 @@ begin
     join public.payment_requests pr on pr.id = n.related_id
     join public.user_profiles up on up.id = n.recipient_id
    where pr.reference in (select ref from pg_temp.b33_pin) and n.related_table = 'payment_requests'
-     and n.read_at is null and n.type = 'action_required' and n.title = any(c_titles);
+     and n.type = 'action_required' and n.title = any(c_titles);
   get diagnostics v_n = row_count;
   if v_n <> 30
      or (select count(*) from ops.change_pins where change_id = 'b33' and kind = 'reminder' and detail->>'title' = c_titles[1]) <> 12
@@ -85,7 +88,8 @@ begin
   -- The one expense each of APC-PR-00199 and APC-PR-00167.
   insert into ops.change_pins (change_id, stage, kind, ref, pinned_id, detail)
   select 'b33', 'reviewed', 'expense', pr.reference, e.id,
-         jsonb_build_object('amount', e.amount, 'expense_date', e.expense_date, 'site_id', e.site_id, 'category_id', e.category_id)
+         jsonb_build_object('amount', e.amount, 'expense_date', e.expense_date, 'site_id', e.site_id, 'category_id', e.category_id,
+                            'status', e.status)
     from public.expenses e join public.payment_requests pr on pr.id = e.payment_request_id
    where pr.reference in ('APC-PR-00167', 'APC-PR-00199');
   get diagnostics v_n = row_count;
@@ -93,6 +97,32 @@ begin
 
   if (select count(*) from ops.change_pins where change_id = 'b33') <> 46 then
     raise exception 'b33 pins abort: expected 46 pins';
+  end if;
+
+  -- Nothing is linked to the 14 requests or to the two existing expenses (the reviewed state).
+  if exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'request' and (
+               exists (select 1 from public.daily_roster x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.material_receipts x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_fuel_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.external_haulage_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.stock_movements x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.pr_evidence_reminders x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id)))
+     or exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'expense' and (
+               exists (select 1 from public.receipts x where x.expense_id = p.pinned_id)
+            or exists (select 1 from public.supplier_transactions x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id))) then
+    raise exception 'b33 pins abort: a roster, stock, receipt, vehicle, haulage, evidence, supplier or bank record is linked to the pinned records';
+  end if;
+
+  -- The capture must give the reviewed seal, or nothing is kept.
+  if (select md5(string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id))
+        from ops.change_pins where change_id = 'b33' and stage = 'reviewed') is distinct from c_seal then
+    raise exception 'b33 pins abort: the captured pins do not give the reviewed seal; a record changed after review';
   end if;
 end
 $fn$$def$;
@@ -104,16 +134,21 @@ declare
   c_mm    constant uuid := '1a8b39ac-edfb-42e1-96dc-fb0a4c8e5c76';  -- Machine Maintenance
   c_pf    constant uuid := '8258bb37-8c04-4663-a013-5342ddaa7c75';  -- Production Fuel
   c_rm    constant uuid := '239e1fdd-3b13-479a-bc96-bb6a1de0a89a';  -- Raw Materials
-  c_seal  constant text := 'a21dec3b51c41de8dcd60eb67dd9e76c';      -- md5 of b33's reviewed pins (pins-check.sql)
+  c_seal  constant text := '7c032ea493272f4680254b202332a5c6';      -- md5 of b33's reviewed pins (pins-check.sql)
   c_actor constant text := 'Backfill b33 (Claude, MD go-ahead)';
   v_t     timestamptz := now();   -- transaction time: every row this change creates carries it
   v_n int; v_sum numeric; v_acct int; v_unread uuid[];
   v_167 uuid; v_199 uuid; v_e167 uuid; v_e199 uuid;
   r record;
 begin
-  -- Serialise against SPV month computation (compute_ndc_period reads ndc_periods first), and hold the pins still.
+  -- Serialise against SPV month computation (compute_ndc_period reads ndc_periods first), hold the pins still,
+  -- and block new links to these records while the change runs (b33's own triggers are not blocked by its own locks).
   lock table public.ndc_periods in access exclusive mode;
   lock table ops.change_pins in share row exclusive mode;
+  lock table public.receipts, public.bank_transactions, public.bank_transaction_match_audit, public.daily_roster,
+             public.material_receipts, public.vehicle_maintenance, public.vehicle_fuel_log, public.external_haulage_log,
+             public.stock_movements, public.pr_evidence_reminders, public.supplier_transactions,
+             public.payment_request_attachments in share mode;
 
   -- 0. The pins: sealed, complete, and not used before.
   if (select md5(string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id))
@@ -129,7 +164,7 @@ begin
     raise exception 'b33 abort: b33 has already been applied (created pins exist)';
   end if;
 
-  -- The 12 requests: the state before and after (spec v5 table). Business values only; ids come from the pins.
+  -- The 12 requests: the state before and after (spec v6 table). Business values only; ids come from the pins.
   drop table if exists pg_temp.b33_fwd;
   create temp table b33_fwd (ref text primary key, amount numeric not null, bank_date date not null,
     cat_before uuid, cat_after uuid not null, fund_before text, fund_after text) on commit drop;
@@ -149,9 +184,11 @@ begin
   select count(*), sum(amount) into v_n, v_sum from pg_temp.b33_fwd;
   if v_n <> 12 or v_sum <> 487850 then raise exception 'b33 abort: request table is % rows / %', v_n, v_sum; end if;
 
-  -- 1. Preconditions, under row locks on the pinned records.
+  -- 1. Preconditions, under row locks on the pinned requests and the two existing expenses.
   perform 1 from public.payment_requests pr join ops.change_pins p on p.pinned_id = pr.id
    where p.change_id = 'b33' and p.kind = 'request' for update of pr;
+  perform 1 from public.expenses e join ops.change_pins p on p.pinned_id = e.id
+   where p.change_id = 'b33' and p.kind = 'expense' for update of e;
 
   if exists (select 1 from public.payment_request_audit a join ops.change_pins p on p.pinned_id = a.payment_request_id
               where p.change_id = 'b33' and p.kind = 'request' and (a.actor_name like 'Backfill b33%' or a.reason like '%b33%')) then
@@ -187,21 +224,31 @@ begin
      and (p.detail->>'audit_count')::int = 2
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
            order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
-     and p.detail->>'last_status' = 'md_approved';
+     and p.detail->>'last_status' = 'md_approved'
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'md_approved'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   if v_n <> 12 then raise exception 'b33 abort: % of 12 requests match the pinned identity, history and state', v_n; end if;
 
-  -- Nothing else is linked to the 12.
+  -- Nothing is linked to the 14 requests (beyond 00199's and 00167's own expense) or to the two existing expenses.
   if exists (select 1 from public.expenses x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.stock_movements x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.daily_roster x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.material_receipts x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.vehicle_maintenance x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.vehicle_fuel_log x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.external_haulage_log x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.pr_evidence_reminders x join public.payment_requests pr on pr.id = x.payment_request_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.bank_transactions x join public.payment_requests pr on pr.id = x.matched_to_id join pg_temp.b33_fwd t on t.ref = pr.reference)
-     or exists (select 1 from public.bank_transaction_match_audit x join public.payment_requests pr on pr.id = x.matched_to_id join pg_temp.b33_fwd t on t.ref = pr.reference) then
-    raise exception 'b33 abort: an expense, stock, roster, receipt, vehicle, haulage, evidence or bank record is already linked to one of the 12';
+     or exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'request' and (
+               exists (select 1 from public.daily_roster x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.material_receipts x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_fuel_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.external_haulage_log x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.stock_movements x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.pr_evidence_reminders x where x.payment_request_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id)))
+     or exists (select 1 from ops.change_pins p where p.change_id = 'b33' and p.kind = 'expense' and (
+               exists (select 1 from public.receipts x where x.expense_id = p.pinned_id)
+            or exists (select 1 from public.supplier_transactions x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.vehicle_maintenance x where x.linked_expense_id = p.pinned_id)
+            or exists (select 1 from public.bank_transactions x where x.matched_to_id = p.pinned_id)
+            or exists (select 1 from public.bank_transaction_match_audit x where x.matched_to_id = p.pinned_id))) then
+    raise exception 'b33 abort: a roster, stock, receipt, vehicle, haulage, evidence, supplier or bank record is linked to the 14 requests or the two existing expenses';
   end if;
 
   -- APC-PR-00199 (to Kado) and APC-PR-00167 (diesel off Bilaad's fund): the pinned request and expense, as reviewed.
@@ -213,11 +260,17 @@ begin
                        extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)) = p.detail->>'id_md5'
      and (select count(*) from public.payment_request_audit a where a.payment_request_id = pr.id) = 1
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
-           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid;
+           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'disbursed'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   select e.id into v_e199 from public.expenses e
     join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.ref = 'APC-PR-00199' and p.pinned_id = e.id
    where e.payment_request_id = v_199 and e.amount = 88000 and e.expense_date = '2026-12-14' and e.site_id = c_lc
-     and e.category_id = c_mm and e.status = 'approved';
+     and e.category_id = c_mm and e.status = 'approved'
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.site_id = (p.detail->>'site_id')::uuid and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+     and e.status = p.detail->>'status';
   if v_199 is null or v_e199 is null or (select count(*) from public.expenses where payment_request_id = v_199) <> 1 then
     raise exception 'b33 abort: APC-PR-00199 or its expense is not as pinned';
   end if;
@@ -230,12 +283,22 @@ begin
                        extract(epoch from pr.created_at), pr.amount, pr.disbursement_method, pr.site_id)) = p.detail->>'id_md5'
      and (select count(*) from public.payment_request_audit a where a.payment_request_id = pr.id) = 1
      and (select a.id from public.payment_request_audit a where a.payment_request_id = pr.id
-           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid;
+           order by a.created_at desc, a.id desc limit 1) = (p.detail->>'last_audit')::uuid
+     and (select a.new_status from public.payment_request_audit a where a.payment_request_id = pr.id
+           order by a.created_at desc, a.id desc limit 1) = 'disbursed'
+     and (select count(*) from public.payment_request_attachments x where x.payment_request_id = pr.id) = (p.detail->>'attachments')::int;
   select e.id into v_e167 from public.expenses e
     join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.ref = 'APC-PR-00167' and p.pinned_id = e.id
-   where e.payment_request_id = v_167;
+   where e.payment_request_id = v_167
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.site_id = (p.detail->>'site_id')::uuid and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+     and e.status = p.detail->>'status';
   if v_167 is null or v_e167 is null or (select count(*) from public.expenses where payment_request_id = v_167) <> 1 then
     raise exception 'b33 abort: APC-PR-00167 or its expense is not as pinned';
+  end if;
+  if (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+       where e.status = 'approved') <> 2 then
+    raise exception 'b33 abort: an existing expense is not approved';
   end if;
 
   if exists (select 1 from public.ndc_periods where site_id in (c_lc, c_kado)
@@ -243,8 +306,8 @@ begin
     raise exception 'b33 abort: an SPV month (Nov or Dec 2026) exists at Life Camp or Kado; correct it first';
   end if;
 
-  -- Reminders: every pinned reminder is still that reminder (request, title, recipient's role), and no other
-  -- unread action notice exists on the 12.
+  -- Reminders: every pinned reminder (read or not) is still that reminder (request, title, recipient's role), and no
+  -- other unread action notice exists on the 12.
   perform 1 from public.notifications n join ops.change_pins p on p.pinned_id = n.id
    where p.change_id = 'b33' and p.kind = 'reminder' for update of n;
   if (select count(*) from public.notifications n
@@ -350,13 +413,18 @@ begin
   end if;
 
   if (select count(*) from public.expenses where id = v_e199 and site_id = c_kado and amount = 88000
-        and expense_date = '2026-12-14' and category_id = c_mm) <> 1
+        and expense_date = '2026-12-14' and category_id = c_mm and status = 'approved') <> 1
      or (select count(*) from public.payment_requests where id = v_199 and site_id = c_kado and status = 'disbursed'
            and amount = 88000 and transaction_date = '2026-12-14' and client_fund is null) <> 1 then
     raise exception 'b33 abort: APC-PR-00199 or its expense did not move to Kado as intended';
   end if;
-  if (select count(*) from public.payment_requests where id = v_167 and client_fund is null and status = 'disbursed' and site_id = c_lc) <> 1 then
-    raise exception 'b33 abort: APC-PR-00167 fund not cleared';
+  if (select count(*) from public.payment_requests where id = v_167 and client_fund is null and status = 'disbursed' and site_id = c_lc
+        and transaction_date = '2026-11-16' and expense_category_id is null) <> 1
+     or (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+          where e.id = v_e167 and e.payment_request_id = v_167 and e.site_id = c_lc and e.amount = (p.detail->>'amount')::numeric
+            and e.expense_date = (p.detail->>'expense_date')::date and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+            and e.status = p.detail->>'status') <> 1 then
+    raise exception 'b33 abort: APC-PR-00167 fund not cleared, or it or its expense changed';
   end if;
 
   if (select count(*) from public.payment_request_audit where actor_name = c_actor and created_at = v_t) <> 26 then
@@ -389,7 +457,7 @@ declare
   c_mm    constant uuid := '1a8b39ac-edfb-42e1-96dc-fb0a4c8e5c76';
   c_pf    constant uuid := '8258bb37-8c04-4663-a013-5342ddaa7c75';
   c_rm    constant uuid := '239e1fdd-3b13-479a-bc96-bb6a1de0a89a';
-  c_seal  constant text := 'a21dec3b51c41de8dcd60eb67dd9e76c';
+  c_seal  constant text := '7c032ea493272f4680254b202332a5c6';
   c_actor constant text := 'Backfill b33 (Claude, MD go-ahead)';
   c_undo  constant text := 'Undo b33 (Claude, MD go-ahead)';
   v_u timestamptz := now();
@@ -402,7 +470,7 @@ begin
   lock table ops.change_pins in share row exclusive mode;
   lock table public.receipts, public.bank_transactions, public.bank_transaction_match_audit, public.daily_roster,
              public.material_receipts, public.vehicle_maintenance, public.vehicle_fuel_log, public.external_haulage_log,
-             public.stock_movements, public.pr_evidence_reminders in share mode;
+             public.stock_movements, public.pr_evidence_reminders, public.supplier_transactions in share mode;
 
   drop table if exists pg_temp.b33_und;
   create temp table b33_und (ref text primary key, amount numeric not null, bank_date date not null,
@@ -468,8 +536,9 @@ begin
     raise exception 'b33 undo abort: a request changed or was audited after b33';
   end if;
 
-  -- The 12 expenses: exactly the pinned ones, locked, and every column still as the posting trigger wrote it at b33.
-  perform 1 from public.expenses where id = any(v_exp_ids) for update;
+  -- The 12 created expenses and the two existing ones, locked; the 12 exactly the pinned ones, every column still as the
+  -- posting trigger wrote it at b33, and still as recorded in their created pins.
+  perform 1 from public.expenses where id = any(v_exp_ids) or id in (v_e199, v_e167) for update;
   select count(*), sum(e.amount) into v_n, v_sum
     from public.expenses e join public.payment_requests pr on pr.id = e.payment_request_id join pg_temp.b33_und t on t.ref = pr.reference
     join ops.change_pins p on p.change_id = 'b33' and p.stage = 'created' and p.pinned_id = e.id and p.ref = pr.reference
@@ -481,24 +550,30 @@ begin
      and e.status = 'approved' and e.approval_status = 'approved' and e.approved_by is null and e.receipt_url is null
      and e.approval_date in (v_t::date, (v_t at time zone 'UTC')::date, (v_t at time zone 'Africa/Lagos')::date)
      and e.ingestion_source = 'payment_request' and e.notes = 'Auto-created from ' || pr.reference
-     and e.daily_roster_id is null and e.payroll_run_id is null and e.payroll_line_id is null and e.truck_loading_log_id is null;
+     and e.daily_roster_id is null and e.payroll_run_id is null and e.payroll_line_id is null and e.truck_loading_log_id is null
+     and e.amount = (p.detail->>'amount')::numeric and e.expense_date = (p.detail->>'expense_date')::date
+     and e.category_id = (p.detail->>'category_id')::uuid;
   if v_n <> 12 or v_sum <> 487850
      or (select count(*) from public.expenses where payment_request_id = any(v_pr_ids)) <> 12 then
     raise exception 'b33 undo abort: the 12 expenses are not exactly as b33 created them';
   end if;
 
-  -- Nothing has been linked to the 12 requests or their expenses.
-  if exists (select 1 from public.receipts where expense_id = any(v_exp_ids))
-     or exists (select 1 from public.bank_transactions where matched_to_id = any(v_exp_ids) or matched_to_id = any(v_pr_ids))
-     or exists (select 1 from public.bank_transaction_match_audit where matched_to_id = any(v_exp_ids) or matched_to_id = any(v_pr_ids))
-     or exists (select 1 from public.daily_roster where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.material_receipts where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.vehicle_maintenance where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.vehicle_fuel_log where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.external_haulage_log where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.stock_movements where payment_request_id = any(v_pr_ids))
-     or exists (select 1 from public.pr_evidence_reminders where payment_request_id = any(v_pr_ids)) then
-    raise exception 'b33 undo abort: a receipt, bank match, roster, stock, vehicle, haulage or evidence record is now linked';
+  -- Nothing has been linked to the 14 requests (beyond their own expenses) or to any of the 14 expenses.
+  if exists (select 1 from public.receipts where expense_id = any(v_exp_ids) or expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.supplier_transactions where linked_expense_id = any(v_exp_ids) or linked_expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.vehicle_maintenance where linked_expense_id = any(v_exp_ids) or linked_expense_id in (v_e199, v_e167))
+     or exists (select 1 from public.bank_transactions where matched_to_id = any(v_exp_ids) or matched_to_id in (v_e199, v_e167)
+                  or matched_to_id = any(v_pr_ids) or matched_to_id in (v_199, v_167))
+     or exists (select 1 from public.bank_transaction_match_audit where matched_to_id = any(v_exp_ids) or matched_to_id in (v_e199, v_e167)
+                  or matched_to_id = any(v_pr_ids) or matched_to_id in (v_199, v_167))
+     or exists (select 1 from public.daily_roster where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.material_receipts where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.vehicle_maintenance where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.vehicle_fuel_log where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.external_haulage_log where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.stock_movements where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167))
+     or exists (select 1 from public.pr_evidence_reminders where payment_request_id = any(v_pr_ids) or payment_request_id in (v_199, v_167)) then
+    raise exception 'b33 undo abort: a receipt, supplier, bank match, roster, stock, vehicle, haulage or evidence record is now linked';
   end if;
 
   if exists (select 1 from public.ndc_periods where site_id in (c_lc, c_kado)
@@ -510,12 +585,15 @@ begin
         and transaction_date = '2026-12-14' and client_fund is null and expense_category_id = c_mm) <> 1
      or (select count(*) from public.expenses where payment_request_id = v_199) <> 1
      or (select count(*) from public.expenses where id = v_e199 and payment_request_id = v_199 and site_id = c_kado and amount = 88000
-           and expense_date = '2026-12-14' and category_id = c_mm) <> 1 then
+           and expense_date = '2026-12-14' and category_id = c_mm and status = 'approved') <> 1 then
     raise exception 'b33 undo abort: APC-PR-00199 or its expense is not as b33 left it';
   end if;
   if (select count(*) from public.payment_requests where id = v_167 and site_id = c_lc and status = 'disbursed' and amount = 57900
-        and client_fund is null and expense_category_id is null) <> 1
-     or not exists (select 1 from public.expenses where id = v_e167 and payment_request_id = v_167) then
+        and transaction_date = '2026-11-16' and client_fund is null and expense_category_id is null) <> 1
+     or (select count(*) from public.expenses e join ops.change_pins p on p.change_id = 'b33' and p.kind = 'expense' and p.pinned_id = e.id
+          where e.id = v_e167 and e.payment_request_id = v_167 and e.site_id = c_lc and e.amount = (p.detail->>'amount')::numeric
+            and e.expense_date = (p.detail->>'expense_date')::date and e.category_id is not distinct from (p.detail->>'category_id')::uuid
+            and e.status = p.detail->>'status') <> 1 then
     raise exception 'b33 undo abort: APC-PR-00167 is not as b33 left it';
   end if;
 
@@ -572,7 +650,8 @@ begin
   if exists (select 1 from public.expenses where payment_request_id = any(v_pr_ids)) then
     raise exception 'b33 undo abort: an expense remains';
   end if;
-  if (select count(*) from public.expenses where id = v_e199 and site_id = c_lc) <> 1
+  if (select count(*) from public.expenses where id = v_e199 and site_id = c_lc and amount = 88000 and expense_date = '2026-12-14'
+        and category_id = c_mm and status = 'approved') <> 1
      or (select count(*) from public.payment_requests where id = v_199 and site_id = c_lc) <> 1 then
     raise exception 'b33 undo abort: APC-PR-00199 is not back at Life Camp';
   end if;
@@ -594,7 +673,7 @@ $fn$$def$;
   -- S0: the pins (captured here if not yet applied), their seal and access.
   if to_regclass('ops.change_pins') is null then
     execute $ddl$create schema ops$ddl$;
-    execute $ddl$revoke all on schema ops from public, anon, authenticated$ddl$;
+    execute $ddl$revoke all on schema ops from public, anon, authenticated, service_role$ddl$;
     execute $ddl$comment on schema ops is 'Operations records for reviewed data corrections. Not exposed to the API; no app role has access.'$ddl$;
     execute $ddl$create table ops.change_pins (
   change_id   text        not null,                                   -- task id, e.g. 'b33'
@@ -607,7 +686,7 @@ $fn$$def$;
   primary key (change_id, kind, pinned_id)
 )$ddl$;
     execute $ddl$alter table ops.change_pins enable row level security$ddl$;
-    execute $ddl$revoke all on table ops.change_pins from public, anon, authenticated$ddl$;
+    execute $ddl$revoke all on table ops.change_pins from public, anon, authenticated, service_role$ddl$;
     execute $ddl$comment on table ops.change_pins is 'Exact live-record identities pinned for reviewed data corrections (AGENTS §7). No app role has access.'$ddl$;
     perform pg_temp.b33_pins_t();
     res := res || jsonb_build_object('S0_pins_source', 'captured in this test block');
@@ -616,13 +695,44 @@ $fn$$def$;
   end if;
   select md5(string_agg(concat_ws('|', kind, ref, pinned_id, detail::text), ',' order by kind, ref, pinned_id)) into v_seal
     from ops.change_pins where change_id = 'b33' and stage = 'reviewed';
-  res := res || jsonb_build_object('S0_seal_matches', v_seal = 'a21dec3b51c41de8dcd60eb67dd9e76c',
+  res := res || jsonb_build_object('S0_seal_matches', v_seal = '7c032ea493272f4680254b202332a5c6',
     'S0_pins', (select jsonb_object_agg(kind, c) from (select kind, count(*) c from ops.change_pins where change_id = 'b33' group by 1) k),
     'S0_access', jsonb_build_object(
       'anon_schema_usage', has_schema_privilege('anon', 'ops', 'USAGE'), 'authenticated_schema_usage', has_schema_privilege('authenticated', 'ops', 'USAGE'),
       'anon_select', has_table_privilege('anon', 'ops.change_pins', 'SELECT'), 'authenticated_select', has_table_privilege('authenticated', 'ops.change_pins', 'SELECT'),
       'service_role_select', has_table_privilege('service_role', 'ops.change_pins', 'SELECT'),
-      'rls_enabled', (select relrowsecurity from pg_class where oid = 'ops.change_pins'::regclass)));
+      'service_role_schema_usage', has_schema_privilege('service_role', 'ops', 'USAGE'),
+      'authenticator_schema_usage', has_schema_privilege('authenticator', 'ops', 'USAGE'),
+      'any_table_privilege', (select jsonb_object_agg(r, has_table_privilege(r, 'ops.change_pins', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+                                from unnest(array['anon','authenticated','authenticator','service_role']) r),
+      'owner', (select pg_get_userbyid(relowner) from pg_class where oid = 'ops.change_pins'::regclass),
+      'policies', (select count(*) from pg_policy where polrelid = 'ops.change_pins'::regclass),
+      'rls_enabled', (select relrowsecurity from pg_class where oid = 'ops.change_pins'::regclass),
+      'pg_read_all_data_members', (select jsonb_agg(r.rolname order by r.rolname) from pg_auth_members m join pg_roles r on r.oid = m.member
+                                     where m.roleid = 'pg_read_all_data'::regrole)));
+  -- S0b: a reminder read before the capture leaves the seal unchanged.
+  begin
+    update public.notifications set read_at = now() - interval '1 hour'
+     where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'reminder' order by pinned_id limit 1);
+    delete from ops.change_pins where change_id = 'b33';
+    perform pg_temp.b33_pins_t();
+    res := res || jsonb_build_object('S0b_capture_after_a_reminder_read', 'passed; seal unchanged');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S0b_capture_after_a_reminder_read', v_msg); end if;
+  end;
+  -- S0c: a record changed before the capture makes the capture itself abort (seal checked inside A).
+  begin
+    delete from ops.change_pins where change_id = 'b33';
+    update public.payment_requests set purpose = purpose || ' (edited)' where reference = 'APC-PR-00161';
+    perform pg_temp.b33_pins_t();
+    res := res || jsonb_build_object('S0c_capture_after_purpose_edit', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S0c_capture_after_purpose_edit', v_msg); end if;
+  end;
   execute $def$create function pg_temp.b33_snap() returns jsonb language sql as $s$
 select jsonb_build_object(
   'lc_pr',     (select jsonb_build_object('n', count(*), 'amt', coalesce(sum(amount),0)) from public.expenses where site_id = '00000000-0000-4000-8000-000000000003' and ingestion_source = 'payment_request'),
@@ -652,6 +762,10 @@ select jsonb_build_object(
                              where site_id = '00000000-0000-4000-8000-000000000003' and status = 'disbursed' group by 1) f),
   'summary_refs', (select jsonb_object_agg(up.role, (select count(*) from unnest(array['APC-PR-00161','APC-PR-00169','APC-PR-00177','APC-PR-00178','APC-PR-00179','APC-PR-00181','APC-PR-00183','APC-PR-00197','APC-PR-00198','APC-PR-00201','APC-PR-00202','APC-PR-00203','APC-PR-00167','APC-PR-00199']) r where strpos(coalesce(public.fn_daily_summary(up.id)->>'text', ''), r) > 0))
                      from public.user_profiles up where up.is_active and up.role in ('md', 'accountant', 'ico')),
+  'summary_00187', (select jsonb_object_agg(up.role, strpos(coalesce(public.fn_daily_summary(up.id)->>'text', ''), 'APC-PR-00187') > 0)
+                     from public.user_profiles up where up.is_active and up.role in ('md', 'accountant', 'ico')),
+  'e199_md5', (select md5(concat_ws('|', id, amount, expense_date, category_id, site_id, status, approval_status, notes, description, vendor, paid_to, supplier_id, receipt_url))
+                 from public.expenses where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'expense' and ref = 'APC-PR-00199')),
   'pr199', (select concat_ws('|', pr.site_id, (select site_id from public.expenses where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'expense' and ref = 'APC-PR-00199'))) from public.payment_requests pr where pr.reference = 'APC-PR-00199'),
   'pr167_fund', (select client_fund from public.payment_requests where reference = 'APC-PR-00167')
 )
@@ -681,6 +795,7 @@ $s$$def$;
       'reminders_unread_before', b->'reminders_unread', 'reminders_unread_after', a->'reminders_unread',
       'audit_new', a->'audit_new', 'notif_new', a->'notif_new', 'outbox_added', (a->>'outbox_n')::int - (b->>'outbox_n')::int,
       'pending_unread_new', a->'pending_unread_new', 'summary_refs_before', b->'summary_refs', 'summary_refs_after', a->'summary_refs',
+      'e199_restored', b->>'e199_md5' = a->>'e199_md5', 'summary_00187_after', a->'summary_00187',
       'pins_after', a->'pins', 'disbursed_by_fund_after', a->'lc_disbursed_by_fund', 'pr199', a->'pr199', 'pr167_fund', a->'pr167_fund'));
     raise exception 'B33_SCENARIO_ROLLBACK';
   exception when others then
@@ -770,6 +885,48 @@ $s$$def$;
     get stacked diagnostics v_msg = message_text;
     if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S4f_pins_tampered', v_msg); end if;
   end;
+  -- S4g_roster_linked_to_00199
+  begin
+    update public.daily_roster set payment_request_id = (select id from public.payment_requests where reference = 'APC-PR-00199')
+     where id = (select id from public.daily_roster where site_id = '00000000-0000-4000-8000-000000000003' order by id limit 1);
+    perform pg_temp.b33_fwd_t();
+    res := res || jsonb_build_object('S4g_roster_linked_to_00199', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S4g_roster_linked_to_00199', v_msg); end if;
+  end;
+  -- S4h_00167_expense_drift
+  begin
+    update public.expenses set amount = amount + 1 where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'expense' and ref = 'APC-PR-00167');
+    perform pg_temp.b33_fwd_t();
+    res := res || jsonb_build_object('S4h_00167_expense_drift', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S4h_00167_expense_drift', v_msg); end if;
+  end;
+  -- S4i_00199_expense_status
+  begin
+    update public.expenses set status = 'pending' where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'expense' and ref = 'APC-PR-00199');
+    perform pg_temp.b33_fwd_t();
+    res := res || jsonb_build_object('S4i_00199_expense_status', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S4i_00199_expense_status', v_msg); end if;
+  end;
+  -- S4j_new_attachment
+  begin
+    insert into public.payment_request_attachments (payment_request_id, file_path)
+    values ((select id from public.payment_requests where reference = 'APC-PR-00161'), 'b33-test/synthetic.pdf');
+    perform pg_temp.b33_fwd_t();
+    res := res || jsonb_build_object('S4j_new_attachment', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S4j_new_attachment', v_msg); end if;
+  end;
   -- S5a_undo_after_receipt_link
   begin
     perform pg_temp.b33_fwd_t();
@@ -827,18 +984,64 @@ $s$$def$;
     get stacked diagnostics v_msg = message_text;
     if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5e_undo_after_00199_expense_edit', v_msg); end if;
   end;
-  -- S6_no_active_accountant
+  -- S5f_undo_after_kado_roster_linked_to_00199
   begin
-    update public.user_profiles set is_active = false where role = 'accountant' and is_active;
     perform pg_temp.b33_fwd_t();
-    res := res || jsonb_build_object('S6_no_active_accountant', jsonb_build_object(
-      'accountant_notices', (select count(*) from public.notifications where created_at = now() and title = 'Payment request ready to disburse'),
-      'pending_new', (select count(*) from public.email_alert_pending p join public.notifications n on n.id = p.notification_id where n.created_at = now()),
-      'unread_action_new', (select count(*) from public.notifications where created_at = now() and type = 'action_required' and read_at is null)));
+    update public.daily_roster set payment_request_id = (select id from public.payment_requests where reference = 'APC-PR-00199')
+     where id = (select id from public.daily_roster where site_id = '00000000-0000-4000-8000-000000000002' order by id limit 1);
+    perform pg_temp.b33_undo_t();
+    res := res || jsonb_build_object('S5f_undo_after_kado_roster_linked_to_00199', 'NOT BLOCKED');
     raise exception 'B33_SCENARIO_ROLLBACK';
   exception when others then
     get stacked diagnostics v_msg = message_text;
-    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S6_no_active_accountant', v_msg); end if;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5f_undo_after_kado_roster_linked_to_00199', v_msg); end if;
+  end;
+  -- S5g_undo_after_supplier_link
+  begin
+    perform pg_temp.b33_fwd_t();
+    insert into public.supplier_transactions (supplier_id, transaction_date, amount, linked_expense_id)
+    values ((select id from public.suppliers order by id limit 1), current_date, 9500, (select e.id from public.expenses e join public.payment_requests pr on pr.id = e.payment_request_id where pr.reference = 'APC-PR-00161'));
+    perform pg_temp.b33_undo_t();
+    res := res || jsonb_build_object('S5g_undo_after_supplier_link', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5g_undo_after_supplier_link', v_msg); end if;
+  end;
+  -- S5h_undo_after_vehicle_expense_link
+  begin
+    perform pg_temp.b33_fwd_t();
+    insert into public.vehicle_maintenance (vehicle_id, maintenance_date, maintenance_type, linked_expense_id)
+    values ((select id from public.vehicles order by id limit 1), current_date, 'b33 test', (select e.id from public.expenses e join public.payment_requests pr on pr.id = e.payment_request_id where pr.reference = 'APC-PR-00161'));
+    perform pg_temp.b33_undo_t();
+    res := res || jsonb_build_object('S5h_undo_after_vehicle_expense_link', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5h_undo_after_vehicle_expense_link', v_msg); end if;
+  end;
+  -- S5i_undo_after_created_pin_edit
+  begin
+    perform pg_temp.b33_fwd_t();
+    update ops.change_pins set detail = detail || '{"amount": 1}'::jsonb
+     where change_id = 'b33' and stage = 'created' and ref = 'APC-PR-00161';
+    perform pg_temp.b33_undo_t();
+    res := res || jsonb_build_object('S5i_undo_after_created_pin_edit', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5i_undo_after_created_pin_edit', v_msg); end if;
+  end;
+  -- S5j_undo_after_00167_expense_date_edit
+  begin
+    perform pg_temp.b33_fwd_t();
+    update public.expenses set expense_date = expense_date + 1 where id = (select pinned_id from ops.change_pins where change_id = 'b33' and kind = 'expense' and ref = 'APC-PR-00167');
+    perform pg_temp.b33_undo_t();
+    res := res || jsonb_build_object('S5j_undo_after_00167_expense_date_edit', 'NOT BLOCKED');
+    raise exception 'B33_SCENARIO_ROLLBACK';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg <> 'B33_SCENARIO_ROLLBACK' then res := res || jsonb_build_object('S5j_undo_after_00167_expense_date_edit', v_msg); end if;
   end;
   raise exception 'TEST_RESULTS %', res;
 end
