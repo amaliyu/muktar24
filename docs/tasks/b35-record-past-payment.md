@@ -3,7 +3,9 @@
 **Path:** red list (AGENTS.md §5: payment approval chain, how money is posted)  
 **Writer:** Claude (database) · Codex (screen) · **Reviewer:** Claude (app PR) · **Second review (red list):** ChatGPT  
 **Branch:** `task/b35-record-past-payment` → implementation on `codex/b35-record-past-payment`  
-**Version 2 (30 Dec 2026).** No database change yet. v1 was reviewed by ChatGPT at `9bd72c1` (changes needed, 10 blocking findings). v2 answers them below.
+**PARKED (MD, 30 Dec 2026).** The backlog is cleared in reviewed batches instead (b37); see the master plan. This spec is kept as a reference for a possible later bank-line-based version. ChatGPT's review of v2 at `0fa9c6f` (changes needed) is on PR #224.
+
+**Version 2 (30 Dec 2026).** No database change was made. v1 was reviewed by ChatGPT at `9bd72c1` (changes needed, 10 blocking findings). v2 answers them below.
 
 ## Goal (MD's words)
 

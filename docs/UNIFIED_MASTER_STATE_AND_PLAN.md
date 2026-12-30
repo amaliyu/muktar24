@@ -1788,11 +1788,24 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Tests** (`docs/tasks/b32-receipt-upload.test.sql`, both blocks re-run and passed before applying): 17 role cases, the APM's own request going from refused to allowed and every other case as expected; after the change the APM sees one own file and one receipt row; the undo restores the original rule exactly.
 - **Noted, not changed:** the ICO holds active `accountant` (to 31 Dec 2026) and `hr_officer` (to 11 Feb 2027) grants; the receipt-row and `payment_requests_select` rules check ownership without the active flag (follow-up).
 
-### Record a past payment — b35 (MD 2026-12-29, 2026-12-30)
+### Record a past payment — b35 (MD 2026-12-29, 2026-12-30) — PARKED
 - **Payments already made are recorded as paid (MD, 29 Dec):** when the bank statements or the MD confirm a payment, the request is recorded as paid, dated on the bank date from the paying account, with no prompts to anyone. Only the MD can do this, through a new "record a past payment" step (spec `docs/tasks/b35-record-past-payment.md`, red list).
 - **The backlog goes through b35, not one-off scripts (MD, 30 Dec):** 121 approved-but-unrecorded requests (about ₦18.5m) on 30 Dec. Only those the bank shows as paid are recorded.
 - **Statuses (MD, 30 Dec): ICO-approved onwards.** Recording can start from ICO-approved, MD-approved or funded; from ICO-approved, the MD's own approval is recorded as a separate step first. Never from draft, because the ICO's check comes first.
 - **Record-only, no Undo (MD, 30 Dec):** after ChatGPT's review of v1 (changes needed, 10 blocking findings), the MD accepted the recommendation: "Ok let proceed with ur recommendation". The step refuses every case it cannot prove safe: wage-looking requests, payments to the requester, cash, order items, broken approval chains, possible duplicates and SPV months. Refused cases go to Claude's checked list. Each record needs the bank reference and the amount debited, and one debit can't be counted beyond its amount. Recorded costs are locked in the database. Corrections are reviewed one-off fixes, like b33's.
+- **b35 parked; the backlog is cleared in reviewed batches (MD, 30 Dec): "Yes".** This supersedes the 30 Dec line above that the backlog goes through b35. ChatGPT reviewed v2 at `0fa9c6f`: changes needed, 6 findings partly resolved and 2 new blocking. Asked for its view, it recommended the same: park b35, batch now, and build a bank-line-based b35 later only if needed. Reasons:
+  - the backlog is a one-time cleanup;
+  - a permanent button must be safe against every concurrent writer and cost path;
+  - a batch runs once under table locks, with each line checked against the statement;
+  - the statements are the bottleneck either way.
+- **How the batches work:** they reuse b33's reviewed method (pinned records, table locks, postconditions, rolled-back tests, writer pause), one batch per bank statement or account.
+  - One shared restricted register of matched bank debits is used across all batches, so no debit is counted twice.
+  - Each line is checked against backfills, supplier, repair, roster, loading and payroll costs and earlier batches.
+  - Wages go to b34. 00187 is held until a separate debit from 00183 is proved. b33's 12 are excluded.
+  - The client fund is set per line: full-supply costs stay with APCL.
+  - The MD confirms each list and migration in writing.
+  - ChatGPT's estimate: 2–4 rounds for the first batch, 1–2 for each later one.
+- **To stop it recurring (open, for the MD):** one named person records each payment in the app the same day; the bank is checked against the app daily; the MD gets a weekly list of unmatched bank payments (ChatGPT, 30 Dec).
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
