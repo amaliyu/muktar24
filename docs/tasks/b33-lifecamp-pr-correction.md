@@ -35,13 +35,13 @@ After applying, each `db/` record file is checked byte-for-byte against its live
 | --- | --- |
 | 1. 00199 and 00167 unprotected both ways | Migration B now locks both existing expenses `FOR UPDATE` before checking them. It compares each with its pin (amount, date, site, category, status) and checks the request's live latest audit status and attachment count. It aborts on any roster, material, vehicle, fuel, haulage, stock, evidence or bank link on **all 14** requests, and any receipt, supplier, vehicle or bank link on the two expenses. So a roster wrongly linked to 00199 before the move stops b33. The undo does the same at Kado (a Kado roster linked to 00199 blocks it). It also checks 00167's request date and 00199's expense status. Postconditions check that 00167 and its expense are unchanged. Tested: S4g, S4h, S4i, S5f, S5j. |
 | 2. Undo could orphan evidence | `supplier_transactions.linked_expense_id` and `vehicle_maintenance.linked_expense_id` are now checked in A, B and the undo, and `supplier_transactions` is locked. The undo also checks each created expense against its created pin (amount, date, category). Tested: S5g, S5h, S5i. A write blocked by the undo's locks can still resume after it commits (for example a receipt upload against a deleted expense, as no FK points to `expenses`). So the undo now has a procedure: a quiet window, then a read-only orphan check on the 12 created ids straight after and again the next morning (see Undo). |
-| 3. Daily summary across the commit; 00187 | The 06:30 UTC (07:30 Lagos) summary reads committed data. If it ran while B held its locks, it could queue the old prompts. Clearing the 30 reminders also moves the funded, possibly duplicate 00187 into the accountant's displayed summary list (ChatGPT's projection). Gates now: the DOXIX accountant login is switched off before B (MD), which stops all accountant summaries and alerts; B runs outside 06:20–06:50 UTC; and email pending/sending is checked before and after. The test now reports 00187's presence in each summary. b33 does not touch 00187 or its notices. |
+| 3. Daily summary across the commit; 00187 | The 06:30 UTC (07:30 Lagos) summary reads committed data. If it ran while B held its locks, it could queue the old prompts. Clearing the 30 reminders also moves the funded, possibly duplicate 00187 into the accountant's displayed summary list (ChatGPT's projection). **MD, 29 Dec: the DOXIX login stays active.** The summary includes only unread actions under 14 days old (`fn_summary_waiting`), and 00187's 'ready to disburse' notice is from 17 Dec 15:40 UTC. So it leaves every summary on **31 Dec 15:40 UTC (16:40 Lagos)**, whatever b33 does. Gates now: B is applied only after that time, and outside 06:20–06:50 UTC. The re-run just before B must show 00187 in no summary. Email pending/sending is checked before and after. b33 does not touch 00187 or its notices. |
 | 4. Queued "Paid from" edit after commit | An edit waiting on B's row lock (for example `set_payment_request_client_fund` on 00198) resumes after commit and could put a fund back. Gate: a read-only post-commit check of category, fund and site on the 14. If anything differs, stop and report; the fix would be its own change. |
 | Access boundary | Corrected: besides `postgres`, the platform roles `supabase_read_only_user` and `supabase_etl_admin` inherit `pg_read_all_data` with BYPASSRLS. So they can read the pins, as they can already read every public table the pins are taken from. The pins hold no data those roles cannot already read. **MD to accept this boundary.** A now also revokes `service_role`. The test checks effective privileges for `anon`, `authenticated`, `authenticator` and `service_role` (none), owner `postgres`, RLS on and 0 policies. The API's exposed-schema list is not in `authenticator`'s `rolconfig` and could not be checked from here: this session cannot reach the API. Grants deny every API role regardless. |
 | Seal inside A | A now asserts the seal itself, so a record that changed after review leaves no capture committed (S0c). Reminders are pinned whether read or not, so someone reading their bell before A does not break the seal (S0b). |
 | B reads live audit status | B checks the latest audit row's live `new_status`, not only the pinned one. |
 | Attachments | Consistent rule: before B, any new attachment on the 14 stops B (pinned count, S4j), so new evidence is looked at first. After B, attachments are allowed. The undo neither needs nor removes them, and lists them in its report. |
-| S6 | Removed. It switched the real accountant login off inside the rollback. The trigger then touches the auth ban and sessions, rolled back but real. Once the MD switches DOXIX off, the live state is tested directly. |
+| S6 | Removed. It switched the real accountant login off inside the rollback. The trigger then touches the auth ban and sessions, rolled back but real. The DOXIX login stays active (MD, 29 Dec), so S1 tests the live case: 12 accountant notices, all read. |
 | Spec corrections | Ten tables have a foreign key to `payment_requests`; none points to `expenses`. Untagged rises. 00199's receipt can be uploaded by the MD or an authorised accountant, not the Kado manager. WhatsApp approval is the general practice, not shown for each of the 12. The push refusals were most likely caused by the live ids (not confirmed). Other operating requests at Life Camp: 8, ₦486,000. |
 | Retention | The 46 reviewed and 12 created pins stay restricted through the undo and audit period. Archiving or removing only b33's rows later is a separate tracked MD decision. The shared table is never emptied. |
 
@@ -464,11 +464,11 @@ No change to any app role, RLS policy, grant or function on app tables. The new 
 - **"Production tools & consumables" heading,** added to Term Sheet V2's deductible list; then move 00161 and 00179 to it.
 - **Default client-fund rule** to follow the MD's 29 Dec rule: only Addendum items on Bilaad's funds, and APCL-paid diesel left off until U.K AND CO is settled. Review the other operating-tagged requests too (29 Dec): at Life Camp 8 requests, ₦486,000 (4 paid ₦117,500, 4 MD-approved ₦368,500); and one Kado request, ₦6,000, MD-approved, tagged operating although Kado has no Bilaad fund.
 - **Life Camp SPV setup:** terms, monthly reserve, depreciation. Note that 00167's ₦57,900 diesel expense has no category, so the monthly calculation leaves it out even after terms are set. Decide its category then; b33 does not change it.
-- **APC-PR-00187** (funded ₦113,400, possible duplicate of 00183): once b33 clears the other prompts, it is the accountant's next 'ready to disburse' item. Keep it on hold until the MD decides.
+- **APC-PR-00187** (funded ₦113,400, possible duplicate of 00183): keep it on hold until the MD decides. Its 'ready to disburse' notice leaves the daily summary on 31 Dec 16:40 Lagos, so b33, applied after that, does not surface it. It still shows as funded on the Payment Requests screen.
 - **"Record a past payment" step** (MD only; bank date and account; no prompts) (MD, 29 Dec).
 - **Bell display:** read action notices still show with "Action Required" and a View link. Consider dimming them or hiding read ones after a period.
 - **`create_expense_on_disbursement`** is SECURITY DEFINER with no `search_path`. This is an AGENTS §7 gap, left for the search-path task.
-- **MD action, before B (gate 3):** switch off the DOXIX CONSULTS login in User Management, so the app stops emailing them. b33 then creates no accountant notices, and 00187 reaches no summary. Side effect: until a new accountant login exists, no one gets 'ready to disburse' prompts.
+- **DOXIX CONSULTS login:** stays active (MD, 29 Dec). The app keeps sending its daily summary and alerts; b33 adds none of its own.
 
 ## Out of scope / do not touch
 
@@ -487,15 +487,16 @@ No change to any app role, RLS policy, grant or function on app tables. The new 
    - funds, reminders, diesel and the pins design (29 Dec).
 
    The undo's DELETE needs its own approval, and only if the undo is ever run.
-3. **Before B:**
-   - the MD switches the DOXIX CONSULTS login off;
-   - Claude confirms read-only that there are 0 active accountants, 0 pending alerts on the 14, and nothing queued or sending in `email_outbox`.
+3. **Before B (MD, 30 Dec):**
+   - v6 is the last review round. ChatGPT marks each finding as blocking or not. Claude fixes blocking findings; the MD accepts non-blocking ones in writing on the PR, including the access boundary;
+   - B is applied **only after 31 Dec 2026 15:40 UTC (16:40 Lagos)**, when 00187's notice leaves the daily summary;
+   - Claude confirms read-only that there are 0 pending alerts on the 14 and nothing queued or sending in `email_outbox`. The re-run in step 4.4 shows 00187 in no summary.
 4. **Claude**, in this order:
    1. re-runs the test block;
    2. applies migration A unchanged;
    3. runs the read-only seal and privilege checks on the stored pins. If either fails, stops and reports;
    4. re-runs the test block (now on the live pins);
-   5. applies migration B unchanged, outside 06:20–06:50 UTC;
+   5. applies migration B unchanged, after 31 Dec 15:40 UTC and outside 06:20–06:50 UTC;
    6. straight after, read-only:
       - category, fund, site and status of the 14 are as intended (no queued edit put a fund back);
       - `email_outbox` and pending alerts are as before;
