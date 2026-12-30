@@ -490,16 +490,26 @@ No change to any app role, RLS policy, grant or function on app tables. The new 
 3. **Before B (MD, 30 Dec):**
    - v6 is the last review round. ChatGPT marks each finding as blocking or not. Claude fixes blocking findings; the MD accepts non-blocking ones in writing on the PR, including the access boundary;
    - B is applied **only after 31 Dec 2026 15:40 UTC (16:40 Lagos)**, when 00187's notice leaves the daily summary;
-   - Claude confirms read-only that there are 0 pending alerts on the 14 and nothing queued or sending in `email_outbox`. The re-run in step 4.4 shows 00187 in no summary.
+   - Claude confirms read-only that there are 0 pending alerts on the 14 and nothing queued or sending in `email_outbox`. The re-run in step 4.4 shows 00187 in no summary;
+   - **writer pause (ChatGPT's blocking finding on v6, 30 Dec).** A write that waits on B's locks resumes after B commits. Two examples: a "Paid from" change on 00198 would put ₦9,450 back on Bilaad's diesel fund, and a delete of 00199's bookkeeping entry would remove ₦88,000 from Kado. So, before the final test re-run in step 4.4:
+     - the MD confirms that everyone with write access to payment requests or expenses (the MD, the ICO, the accountant login and any delegate) has stopped work on them;
+     - in-flight saves, deletes, uploads and matches are finished or cancelled;
+     - old forms, open confirmations and import previews are closed;
+     - the pause lasts until B has committed and the post-commit check in step 4.6 has passed, and screens are refreshed before work resumes;
+     - if writers cannot be cleared, B is deferred;
+     - the same pause applies to any separately authorised undo.
 4. **Claude**, in this order:
-   1. re-runs the test block;
+   1. re-runs the test block. AGENTS §7 warning: the block contains DELETEs (of pins in S0b and S0c, and of the 12 created expenses in the undo scenarios), all inside the rolled-back block, so nothing is kept;
    2. applies migration A unchanged;
-   3. runs the read-only seal and privilege checks on the stored pins. If either fails, stops and reports;
+   3. runs the read-only seal and privilege checks on the stored pins: owners of `ops` and `ops.change_pins`; no effective schema privilege (USAGE, CREATE) or table privilege (including MAINTAIN) for `anon`, `authenticated`, `authenticator` or `service_role`; RLS on; no policies. If any fails, stop and report;
    4. re-runs the test block (now on the live pins);
    5. applies migration B unchanged, after 31 Dec 15:40 UTC and outside 06:20–06:50 UTC;
-   6. straight after, read-only:
-      - category, fund, site and status of the 14 are as intended (no queued edit put a fund back);
-      - `email_outbox` and pending alerts are as before;
+   6. straight after, still inside the pause, read-only:
+      - status, fund, category and site of **all 14 requests** are as intended;
+      - each of the 14 has exactly one approved expense, matching its pin by id, site, amount, date and category: the 12 created and the two existing. The 14 total **₦633,750**;
+      - Kado's expenses rise by exactly ₦88,000 against a fresh baseline taken just before B (on 30 Dec Kado was already 40 / ₦2,206,000, not the test-day 38);
+      - no unread pending alert on the 14 and no new related mail. Raw pending entries for the read notices may exist for up to one sweep; confirm they return to zero after the five-minute sweep;
+      - if anything differs, stop, report to the MD, and keep the pause;
    7. records both in a `db/` PR: byte-identical to live (md5), with a dated master plan section.
 5. **ChatGPT second review** of the record PR.
 6. **Read-only production check:**
