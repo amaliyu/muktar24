@@ -3,7 +3,7 @@
 **Path:** red list (AGENTS.md §5: payment approval chain, how money is posted)  
 **Writer:** Claude (database) · Codex (screen) · **Reviewer:** Claude (app PR) · **Second review (red list):** ChatGPT  
 **Branch:** `task/b35-record-past-payment` → implementation on `codex/b35-record-past-payment`  
-**Version 1 (30 Dec 2026), draft.** No database change yet.
+**Version 1 (30 Dec 2026).** No database change yet. MD decisions are recorded below.
 
 ## Goal (MD's words)
 
@@ -55,7 +55,7 @@ So payments already made in the bank stay as "approved" in the app, and costs ar
 - **MD only:** `get_user_role() = 'md'`. This is MD authority and cannot be delegated (AGENTS §7).
 - `revoke execute … from public, anon`; `grant … to authenticated`.
 - Locks the request `FOR UPDATE`. Each check below has a plain error the screen shows as written:
-  1. status is `ico_approved`, `md_approved` or `funded` (see the open question). Not `draft`, because the ICO check comes first; not `queried`, `disbursed` or `closed`;
+  1. status is `ico_approved`, `md_approved` or `funded` (MD, 30 Dec). Not `draft`, because the ICO check comes first; not `queried`, `disbursed` or `closed`;
   2. `p_paid_on` is not after `lagos_today()`;
   3. `p_bank_account_id` is an active bank account;
   4. `p_reason` has at least 10 characters (late-entry rule, AGENTS §10), for example "Moniepoint statement 21 Nov";
@@ -146,16 +146,14 @@ So payments already made in the bank stay as "approved" in the app, and costs ar
 - The batch of the backlog itself. Once b35 is live, Claude prepares the paid list from the bank statements and Kayode's sheet; the MD records each, or approves a reviewed batch run.
 - b33's 12, which are recorded by b33 itself.
 
-## Open question for the MD (one)
+## MD decisions
 
-**From which statuses may a past payment be recorded?**
-- **Recommended:** `ico_approved`, `md_approved` and `funded`. For an ICO-approved request, the MD's own approval is recorded as a separate step just before. The MD is the approver anyway, and the screens already let him approve and then mark funded and paid. This covers the 56 Dutse and 14 Kado ICO-approved requests without 70 extra approvals and prompts.
-- **Alternative:** `md_approved` and `funded` only. The MD first approves each ICO-approved request on the normal screen, which sends the accountant a 'ready to fund' prompt and email each time.
-- **Excluded either way:** `draft`, because the ICO's check must come first (separation of duties).
+- **Statuses (MD, 30 Dec): ICO-approved onwards.** A past payment can be recorded from `ico_approved`, `md_approved` or `funded`. From `ico_approved`, the MD's own approval is recorded as a separate `md_approve` step just before. `draft` is excluded, because the ICO's check must come first (separation of duties).
+- **The backlog goes through this step, not one-off scripts (MD, 30 Dec).**
 
 ## Gates
 
-1. MD answers the open question.
+1. ~~MD answers the open question~~: done, ICO-approved onwards (30 Dec).
 2. ChatGPT second review of this spec (red list).
 3. MD go-ahead → Claude applies the migration with rolled-back role tests, then a `db/` record PR.
 4. Codex builds the screen on `codex/b35-record-past-payment`; Claude reviews; ChatGPT second review; MD merges.

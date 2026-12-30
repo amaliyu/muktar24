@@ -1788,6 +1788,11 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Tests** (`docs/tasks/b32-receipt-upload.test.sql`, both blocks re-run and passed before applying): 17 role cases, the APM's own request going from refused to allowed and every other case as expected; after the change the APM sees one own file and one receipt row; the undo restores the original rule exactly.
 - **Noted, not changed:** the ICO holds active `accountant` (to 31 Dec 2026) and `hr_officer` (to 11 Feb 2027) grants; the receipt-row and `payment_requests_select` rules check ownership without the active flag (follow-up).
 
+### Record a past payment — b35 (MD 2026-12-29, 2026-12-30)
+- **Payments already made are recorded as paid (MD, 29 Dec):** when the bank statements or the MD confirm a payment, the request is recorded as paid, dated on the bank date from the paying account, with no prompts to anyone. Only the MD can do this, through a new "record a past payment" step (spec `docs/tasks/b35-record-past-payment.md`, red list).
+- **The backlog goes through b35, not one-off scripts (MD, 30 Dec):** 121 approved-but-unrecorded requests (about ₦18.5m) on 30 Dec. Only those the bank shows as paid are recorded.
+- **Statuses (MD, 30 Dec): ICO-approved onwards.** Recording can start from ICO-approved, MD-approved or funded; from ICO-approved, the MD's own approval is recorded as a separate step first. Never from draft, because the ICO's check comes first.
+
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
 - Weekly yard count continues; best window to close the ICO stock reconciliation (unexplained ~77,000 blocks, ₦37–48m at cost, pending ICO checks due 20 Nov).
