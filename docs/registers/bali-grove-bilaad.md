@@ -1,6 +1,6 @@
 # Bali Grove (Bilaad Realty, Life Camp): register
 
-Read `docs/registers/README.md` first. Last updated: 23 Dec 2026, by Claude, from Zoho, Gmail, the app and the MD.
+Read `docs/registers/README.md` first. Last updated: 30 Dec 2026, by Claude (item 5: b30 split), earlier 23 Dec from Zoho, Gmail, the app and the MD.
 
 ## 1. Contract
 
@@ -83,7 +83,7 @@ Format: `APC-BG-{OPS|DEL}-YYYY-NNN`, in APCL's own invoice layout (as on OPS-001
 2. REQ-001 invoices: settled (MD, 23 Dec). OPS-001 labour only (APCL); diesel and materials through U.K AND CO. Still to confirm: that UKC-20261123-04 is the diesel invoice sent, and whether UKC-20261123-01 (dust and granite, ₦6,565,000) was sent and paid.
 3. Enter the 10 pending deliveries as accepted, from the signed waybills.
 4. App recording through the MD's browser login. Done 23 Dec: REQ-001 client approval; REQ-001 operating fund received (₦725,909.44, TAJ revenue); REQ-002 created and sent. Still to do: the 40-bag loan from Kado. Not to enter: the mobilisation advance (already recorded, cycle 1, 6 Nov), the REQ-001 diesel money (item 9), and the delivery payment until b30's delivery fund exists. The historical "asked" lines from the requisition stay as they are.
-5. b30 (invoices for client-funded costs from the app): spec PR #215 awaiting ChatGPT's review.
+5. b30 split (MD, 30 Dec). **b30a:** a Delivery fund in the app and recording the ₦744,042.02 delivery money (spec `docs/tasks/b30a-delivery-fund.md`). **b30b:** app-issued invoices, parked (#215). Invoices to Bilaad are made outside the app meanwhile, and this register is the record.
 6. Contract wording (MD): the revised short contract says completion "63 days from the starting date"; the award says 63 **production** days. It also shows 0% retention. Confirm against the executed copies (from ChatGPT, 23 Dec).
 7. REQ-002: APC-BG-OPS-2026-002 (sent 23 Dec) puts the **diesel on APCL's invoice**, unlike REQ-001. Settled (MD, 23 Dec): kept as one APCL invoice (§6).
 8. REQ-001 diesel: all 329 L was supplied to Life Camp (MD, 23 Dec). The app shows only 120 L received (4 entries, 19–28 Nov). The missing 209 L must be entered from the site's waybills, with a late-entry reason. Deliveries dated on or before the latest approved Life Camp stock count are saved as supply only (no stock movement); later deliveries post to stock normally (master plan §13, 29 Nov). The app also shows only 178 of the 403 REQ-001 cement bags received; this gap is the likely cause of the negative Life Camp cement balance, to be confirmed after the entries.

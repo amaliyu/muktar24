@@ -1613,6 +1613,17 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Drafts:** 22 payment requests in draft (Abubakar 15, Umar 4, Auwalu 3 incl. APC-PR-00030 ₦6.69m cement; Auwalu's login is inactive). Each requester notified 25 Nov; ICO follow-up items added.
 - **UI:** b20.
 
+### Delivery fund — b30a; app invoices b30b parked (MD 2026-12-30)
+- **b30 split (MD, 30 Dec): "Ok. Do the split."**
+  - **b30a:** a Delivery client fund, chosen by hand only, and recording Bilaad's ₦744,042.02 delivery money (asked 17 Dec, approved 18 Dec, paid 22 Dec into the TAJ revenue account). Spec `docs/tasks/b30a-delivery-fund.md`, red list.
+  - **b30b (app-issued invoices, PR #215) is parked.** Claude makes Bilaad invoices outside the app in APCL's format, and the register is the record.
+- **Found while specifying (live, 30 Dec):**
+  - `client_fund_summary` counts "pending" with status names not in use, so MD-approved and funded requests are missed (Life Camp pending diesel shows ₦48,900, true ₦514,900; operating ₦0, true ₦484,300);
+  - closed requests drop out of "spent";
+  - `set_payment_request_client_fund` writes no audit row;
+  - anon and authenticated hold TRUNCATE on `client_fund_entries`.
+  b30a corrects all four. The default-fund rule is unchanged (D1 deferred until the new screen is live).
+
 ### Client-site batches made automatically (MD 2026-11-26)
 - b21: handover form shows ready-to-hand-over count and next ready date, asks for a reason above it; Batches page tags Auto batches and blocks manual client-site batches.
 - **Why:** the curing system already existed (Batches page, `products.min_cure_days` = 14 for 9" and 4" 3-hole, "Mark Cured", `v_site_yard` = batched − breakage after batching − handed over) but Kado and Life Camp never recorded a batch, so Kado's yard read −1,200 after the 25 Nov handovers. MD: "Blocks should automatically be batched after that day's production has been stacked."
