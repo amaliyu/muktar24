@@ -1789,7 +1789,7 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
 - **Noted, not changed:** the ICO holds active `accountant` (to 31 Dec 2026) and `hr_officer` (to 11 Feb 2027) grants; the receipt-row and `payment_requests_select` rules check ownership without the active flag (follow-up).
 
 ### Life Camp payment requests from the bank trace — b33 decisions (MD 2026-12-25, 2026-12-29)
-Spec `docs/tasks/b33-lifecamp-pr-correction.md` (v6). **Not applied**: decisions only, pending the ChatGPT second review and the MD's go-ahead.
+Spec `docs/tasks/b33-lifecamp-pr-correction.md` (v6). **Applied 31 Dec 2026**; see "b33 — applied" below.
 - **Categories (MD, 25 Dec):** production diesel is Production Fuel (Raw Materials is for cement, dust and 3/8"); contactors, generator diesel tank, plate, gasket and welding are Machine Maintenance; plumbing (watering blocks) and shovels (filling buckets) go under Machine Maintenance until a "Production tools & consumables" heading exists.
 - **What Bilaad pays for (MD, 29 Dec):** Bilaad's costs are only the items in Addendum No. 2. Any other running cost (buying or fixing wheelbarrows, tools, plumbing, repairs) is the SPV's, paid out of the service-fee side. So the four reclassified requests (00161, 00177, 00178, 00179; ₦115,800) are not charged to Bilaad's operating fund (`client_fund` null). The app's default-fund rule still puts anything that is not diesel or a machine repair on the operating fund: follow-up task.
 - **Diesel APCL paid (MD, 29 Dec, "Yes"):** the five Life Camp diesel payments APCL made (00167, 00169, 00181, 00183, 00202; ₦345,500) come off Bilaad's diesel fund, keeping the 23 Dec rule that they stay an SPV cost until the U.K AND CO deal is explained. Otherwise the fund screen would show Bilaad owing ₦345,500, with no diesel money recorded as received (ChatGPT review at `3affb53`).
@@ -1799,6 +1799,30 @@ Spec `docs/tasks/b33-lifecamp-pr-correction.md` (v6). **Not applied**: decisions
 - **No email to Doxix (MD, 29 Dec).** The change marks the accountant notices it creates as read in the same transaction. Separately, the app already emails the only active accountant login (DOXIX CONSULTS, last sign-in 22 Oct) a daily summary and alerts (34 in December). **MD, 29 Dec: that login stays active.** So b33 is applied after 31 Dec 16:40 Lagos, when the funded, possibly duplicate 00187's 'ready to disburse' notice leaves the 14-day summary window. Otherwise clearing the reminders would move it into that summary.
 - **Paid requests not on the screen (MD, 29 Dec):** payments confirmed from the bank statements or by the MD are recorded as paid. Marking them on the screens would date each expense today and email the accountant (shown in b33 test 3), so the MD agreed to a "record a past payment" step (MD only, bank date and account, no prompts): its own red-list task after b33 and b30.
 - **Review limit (MD, 30 Dec):** b33 v6 is the last ChatGPT round. Blocking findings are fixed; non-blocking ones the MD accepts in writing on the PR. Why: b33 is records-only with a tested undo, and six versions had been spent on 12 rows. The ~119 approved-but-unrecorded requests go through the "record a past payment" step, not more one-off scripts.
+
+### b33 — applied (30–31 Dec 2026)
+- **Migrations:**
+  - A, `20261230075402_ops_change_pins_b33`, applied 30 Dec on "Apply now": `ops.change_pins` plus the 46 reviewed pins. Seal `7c032ea493272f4680254b202332a5c6`;
+  - B, `20261231161942_b33_lifecamp_pr_backfill`, applied 31 Dec 16:19 UTC (17:19 Lagos), after 00187's notice left the summary window.
+  - Repo files byte-identical to live `statements[1]`: A md5 `e6bf088f35ac0e193824c6faf2ae49d7`, B md5 `923711a2936f8231bf70570efdf43b97`. ChatGPT verdict on the spec, migrations, undo and tests: ready at `7c5e3a8` (PR #223).
+- **Writer pause (MD, 31 Dec):** the stay-off email to Kayode was not sent. The MD said: "It wasnt sent, just check now if the app is active, if not let carry on." Read-only checks before B showed:
+  - no sign-ins or notice reads in 30 minutes;
+  - no payment request, expense, attachment, bank-match or roster writes in 60 minutes;
+  - re-checked at 16:18 UTC.
+  The post-commit check (below) is the backstop the review asked for.
+- **Before B:**
+  - live seal equals stored seal;
+  - 0 pending alerts; outbox all sent;
+  - Kado baseline 41 / ₦2,260,000;
+  - committed test block re-run on the live pins: all scenarios as expected (S0–S0c, S1 forward, S2 undo restores, S3 ordinary path still prompts, S4a–j and S5a–j blocked); 00187 in no summary.
+- **After B (read-only, inside the pause):**
+  - all 14 requests disbursed, with no client fund; 13 at Life Camp, 00199 at Kado; only 00167 has no category (as reviewed);
+  - exactly one approved expense each, total ₦633,750; the 12 created expenses match their created pins;
+  - Kado 42 / ₦2,348,000 (+1, +₦88,000);
+  - 26 audit rows; 0 pinned reminders unread;
+  - the 12 raw pending alerts for the read "ready to disburse" notices were cleared by the next sweep (0 pending); no new mail.
+- **Left as is:** one unread "New payment request to check" notice to the ICO on 00199 (15 Dec). It is outside b33's scope and outside the 14-day summary window.
+- **Still open:** ChatGPT review of this record PR; a read-only production check (statuses, totals, notices, the next daily summary); the MD's final check.
 
 ### Dutse while production is on hold
 - Any block leaving the yard needs a same-day waybill; owner to be named now Abubakar has moved.
