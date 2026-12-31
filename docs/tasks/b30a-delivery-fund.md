@@ -1,182 +1,220 @@
 # b30a — Delivery fund for client sites (split from b30)
 
-**Path:** red list (how money is recorded and shown; roles and grants on a financial table; AGENTS.md §5)  
+**Path:** red list (how money is recorded and shown; roles, RLS and grants on financial tables; AGENTS.md §5)  
 **Writer:** Claude (spec, database) · **App code:** Codex on `codex/b30a-delivery-fund` · **Reviewer:** Claude · **Second review (red list):** ChatGPT  
-**Branch:** `task/b30a-delivery-fund` · **Version 1 (30 Dec 2026).** No database change yet.
+**Branch:** `task/b30a-delivery-fund` · **Version 2 (31 Dec 2026).** No database change yet. v1 was reviewed by ChatGPT at `29ac7b3` (changes needed, 5 blocking). v2 answers it below.
 
 ## Goal (MD's words, and the split)
 
-Bilaad pays APCL's delivery costs under Addendum No. 2: delivery diesel, loading and offloading at ₦10 a block, and a driver at ₦150,000 a month. APCL asked for **₦744,042.02** on 17 Dec. Maryam Abdullahi (Bilaad Procurement Manager) approved it on 18 Dec, and Bilaad paid it in full on 22 Dec into the TAJ revenue account (register `docs/registers/bali-grove-bilaad.md` §§2–4). The app's client funds have only **operating** and **diesel**, so this money can't be recorded. Life Camp's fund statement is therefore short by ₦744,042.02.
+Bilaad pays APCL's delivery costs under Addendum No. 2: delivery diesel, loading and offloading at ₦10 a block, and a driver at ₦150,000 a month. APCL asked for **₦744,042.02** on 17 Dec. Maryam Abdullahi approved it on 18 Dec, and Bilaad paid it in full on 22 Dec into the TAJ revenue account (register `docs/registers/bali-grove-bilaad.md` §§2–4). The app's client funds have only **operating** and **diesel**, so this money can't be recorded.
 
 **Split (MD, 30 Dec): "Ok. Do the split."**
-- **b30a (this task):** a **Delivery** fund, chosen by hand only, plus recording the ₦744,042.02.
-- **b30b (parked, PR #215):** invoices issued from the app. Until then, Claude makes invoices in APCL's format outside the app, and the register is the record.
+- **b30a (this task):** a **Delivery** fund, chosen by hand only.
+- **b30b (parked, PR #215):** invoices issued from the app.
 
-ChatGPT's b30 review (21 Dec, PR #215, changes needed at `9e4fb78`) applies as follows:
-- findings 1 (approval cap), 2 (receipt allocation) and the numbering/PDF part of 5 belong to **b30b**;
-- finding 3 (access) and finding 4 (rollout compatibility) are answered here, as is the backfill part of finding 5.
+## What changed in v2
 
-## Live state (30 Dec, verified)
+| ChatGPT finding (v1 at `29ac7b3`) | v2 answer |
+| --- | --- |
+| 1 Site access: broad roles bypass assignment | New helper `fn_client_fund_site_ok(site)`: `can_see_site` **and** (no assigned site, or the assigned site matches). It is used in the ledger RLS, both reports, record, setter and void (void looks the entry up under lock). Requisitions must belong to the site. Delivery needs the site's **active** service-fee contract |
+| 2 Fund tags bypass the setter and the audit | New guard trigger on `payment_requests`: a fund can change only through the setter, or as the existing automatic default. Delivery is checked on every path, including site changes. A new **audit trigger** writes one audit row for every actual fund change, by hand or automatic. The setter locks the row, refuses stale choices and verifies one write |
+| 3 Queried edits distort "spent" | Reports take **spent from the posted expense amount**, not the request amount, and report any mismatch. "Assign" lists closed and queried as well as disbursed |
+| 4 Rollout: old screens hide or overwrite Delivery | **No money is written by the migration.** Delivery entries and tags can only be made from the new screen. The DB refuses any change to or from a Delivery tag unless the caller sends the stale check, which old screens can't. Staff refresh after the screen deploys |
+| 5 One transfer, one credit | The ₦744,042.02 is recorded **in the app by the MD**, from values Claude reads from the 22 Dec TAJ alert (stop on any ambiguity), so the bank evidence stays out of git. A unique index stops the same transfer reference being recorded twice on one account, across all sites and funds |
+| Non-blocking | MAINTAIN is revoked too; primary MD for void and adjustment; "owes APCL" wording replaced; acceptances listed below |
+
+## Live state (re-checked 31 Dec, after b33)
 
 - **`client_fund_entries`:**
-  - columns: site, requisition (FK, but nothing checks it is the same site), fund, kind, entry_date, amount numeric(14,2), bank account, reference, note, proof, voided, recorded_by(_name);
-  - `fund` CHECK operating|diesel; `kind` CHECK asked|approved|received|adjustment; amount > 0 unless adjustment;
+  - columns: site, requisition (FK; same site not enforced), fund operating|diesel, kind asked|approved|received|adjustment, entry_date, amount numeric(14,2) > 0 unless adjustment, bank account, reference, note, proof_path, voided, recorded_by(_name);
   - RLS read: `can_see_site(site_id) AND has_any_role(md, accountant, ico, production_manager, assistant_production_manager)`; no write policies;
-  - table grants: anon and authenticated hold SELECT plus **TRUNCATE, REFERENCES, TRIGGER**. TRUNCATE is outside RLS;
-  - rows: operating asked ₦725,909.44, diesel asked ₦658,000, operating received ₦725,909.44 (none voided).
-- **`payment_requests.client_fund`** CHECK operating|diesel|NULL.
-- **`record_client_fund(p_site_id, p_fund, p_kind, p_date, p_amount, p_bank_account_id, p_reference, p_note, p_requisition_id, p_proof_path)`**:
-  - MD or accountant; adjustment MD only;
-  - client sites only; fund operating|diesel;
-  - received needs a reference;
-  - no site-lock check, and no check that the requisition is the same site.
-- **`void_client_fund_entry(p_id, p_reason)`:** MD (`has_any_role('md')`; `user_role_grants.no_md_delegation` means only the primary MD), reason ≥ 10 characters.
-- **`set_payment_request_client_fund(p_payment_request_id, p_fund)`:**
-  - MD, accountant or ICO; operating|diesel|NULL; client sites;
-  - **writes no audit row**, and has no site-lock check.
-- **`client_fund_summary(p_site_id)`:**
-  - loops operating and diesel; spent = tagged `disbursed`;
-  - **pending = tagged `draft, submitted, ico_approved, approved`.** `submitted` and `approved` are not statuses in use, so `md_approved` and `funded` are missed. Life Camp shows pending diesel ₦48,900 where the true figure is ₦514,900, and pending operating ₦0 where it is ₦484,300;
-  - `closed` requests drop out of spent.
-- **`client_fund_statement(p_site_id, p_fund)`:** any fund text is accepted; a tagged request is "spent" only when `disbursed`, so `closed` shows as "pending".
-- **`fn_default_client_fund`:** at service-fee sites, the 'Production Fuel' and 'Delivery Fuel' categories or a diesel/fuel purpose go to `diesel`; equipment and repairs go to APCL (NULL); everything else to `operating`. **Unchanged in b30a.**
-- **App (deployed `main`):**
-  - `ClientFunds.jsx` picks funds by name (`['operating','diesel']`), so an extra fund in the summary is ignored, not broken;
-  - `PaidFrom.jsx` offers APCL/operating/diesel only. A request tagged `delivery` would show the wrong option until the new screen ships.
-- **Tagged requests (client sites):**
-  - Life Camp: diesel 9 (1 disbursed ₦57,900; 1 funded; 1 ICO-approved; 6 MD-approved); operating 12 (4 disbursed ₦117,500; 8 MD-approved);
-  - Kado: 1 operating (MD-approved ₦6,000; known anomaly, own follow-up).
+  - anon and authenticated hold SELECT, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN;
+  - rows (Life Camp, none voided): operating asked ₦725,909.44 (REQ-001), diesel asked ₦658,000 (REQ-001), operating received ₦725,909.44 (no requisition link).
+- **`can_see_site`:** true for md, ico, accountant, board_member and production_manager **regardless of assignment**; otherwise only the assigned site. `my_assigned_site()` reads the active profile. Zero current users combine a broad role with an assigned site.
+- **`site_contracts`:** Life Camp service_fee active; Kado full_supply active. One active contract per site (`uq_site_contracts_one_active`).
+- **`payment_requests`:**
+  - authenticated holds column INSERT and UPDATE on `client_fund`, `amount`, `site_id` and `expense_category_id`;
+  - policies: requester insert (two policies), requester update while draft, requester-or-MD update while queried, site lock;
+  - no DB function except the setter and the default trigger writes `client_fund`; the app writes it only through the setter;
+  - the default trigger fires on insert and on changes to site, category or purpose, and keeps a manual value.
+- **Functions:** `record_client_fund`, `void_client_fund_entry`, `set_payment_request_client_fund` (returns void, no audit, no site check), `client_fund_summary` (two funds; pending uses status names not in use; spent = disbursed only), `client_fund_statement` (any fund text; spent = disbursed only). All SECURITY DEFINER, `search_path public`.
+- **Tagged requests (after b33):**
 
-## Database contract (one tracked migration)
+  | Site / fund | Requests | Pending now → corrected | Spent |
+  | --- | --- | --- | --- |
+  | Life Camp diesel | 4 (1 ICO-approved, 2 MD-approved, 1 funded) | ₦48,900 → ₦227,300 | ₦0 |
+  | Life Camp operating | 8 (4 MD-approved, 4 disbursed) | ₦0 → ₦368,500 | ₦117,500 |
+  | Kado operating | 1 (MD-approved) | ₦0 → ₦6,000 | ₦0 |
+
+- **13 untagged Life Camp payments (₦545,750) are b33's corrections:** APCL's by MD decision (25 and 29 Dec), not unassigned.
+
+## Database contract (one tracked migration; no money rows)
 
 1. **Fund values:**
-   - `client_fund_entries.fund` CHECK becomes operating|diesel|delivery;
-   - `payment_requests.client_fund` CHECK becomes operating|diesel|delivery|NULL;
-   - both are swapped by DROP and ADD in the same migration (validated; current rows already pass).
-2. **`record_client_fund`** (same signature, SECURITY DEFINER, `set search_path = public, pg_temp`). Changes only:
-   - fund must be operating|diesel|delivery;
-   - **delivery only at a service-fee site** (`site_contracts.contract_model = 'service_fee'`);
-   - `can_see_site(p_site_id)` is required;
-   - if `p_requisition_id` is given, it must belong to `p_site_id`;
-   - everything else is unchanged.
-3. **`set_payment_request_client_fund`** (same signature, `public, pg_temp`). Changes:
-   - delivery is accepted only at a service-fee site, and `can_see_site` is checked on the request's site;
-   - the request row is locked;
-   - **when the fund changes, it writes a `payment_request_audit` row**: action `set_client_fund`, old and new status both the current status, reason "Paid from: <old or APCL> → <new or APCL>", actor and role from the caller's profile;
-   - no row is written when the value is unchanged. Roles are unchanged (MD, accountant, ICO).
-4. **`client_fund_summary`** (same signature and JSON shape, `public, pg_temp`):
-   - loops operating, diesel, delivery;
-   - spent = tagged `disbursed, closed, queried` (all were paid out);
-   - pending = tagged `draft, ico_approved, md_approved, funded`;
-   - the untagged line counts `disbursed, closed, queried`;
-   - read predicate unchanged.
-5. **`client_fund_statement`** (same signature and shape, `public, pg_temp`):
-   - refuses a fund outside the three;
-   - a request row is "spent" when `disbursed, closed, queried`, "pending" for `draft, ico_approved, md_approved, funded`, and other statuses are left out;
-   - read predicate unchanged.
-6. **`void_client_fund_entry`:** body unchanged. Only `search_path` is pinned to `public, pg_temp` (header-only change, listed separately in the record).
-7. **Table grants on `client_fund_entries`:**
-   - revoke TRUNCATE, REFERENCES and TRIGGER from anon, authenticated and service_role, and SELECT from anon;
-   - authenticated keeps SELECT under the unchanged RLS read policy;
-   - no write grants are added.
-
-   The wider default-ACL issue (other tables) is its own follow-up.
-8. **Grants on every replaced function:** revoke EXECUTE from public, anon; grant to authenticated (as now). Existing ACLs are kept as they are.
-9. **Backfill, in the same migration, each row with its evidence.** All three are `client_fund_entries` inserts for Life Camp, fund `delivery`, `requisition_id` = REQ-LIFECAMP-BIL-001 (the delivery covers its 16,249 blocks), `recorded_by_name` 'Backfill b30a (Claude, MD go-ahead)':
-
-   | Kind | Date | Amount | Bank | Reference / note |
-   | --- | --- | --- | --- | --- |
-   | asked | 2026-12-17 | ₦744,042.02 | — | "APCL delivery cost request email, 17 Dec 2026 (diesel 270.20 L ₦540,397.17; loading ₦162,490; driver ₦41,154.85)" |
-   | approved | 2026-12-18 | ₦744,042.02 | — | "Bilaad approval email, Maryam Abdullahi, 18 Dec 2026" |
-   | received | 2026-12-22 | ₦744,042.02 | TAJ revenue account | The transfer reference on the TAJ alert of 22 Dec 18:24, read by Claude from Gmail before the migration is written; note "Invoice APC-BG-DEL-2026-001; paid in full, no WHT" |
-
-   - **Guarded:** the migration refuses if any non-voided delivery entry already exists for the site, or if the requisition is not Life Camp's REQ-001.
-   - **Postconditions:** the summary's delivery fund shows asked = approved = received = ₦744,042.02, and the operating and diesel figures except "pending" are unchanged from the before-snapshot.
-10. **Not changed:**
-    - `fn_default_client_fund`: no automatic delivery tagging (decision D1 is deferred, see below);
-    - no payment request is retagged by the migration;
+   - both CHECKs become operating|diesel|delivery (request: or NULL), swapped by DROP and ADD (current rows pass);
+   - **unique index** `client_fund_entries_received_ref_uq` on (`bank_account_id`, `upper(regexp_replace(reference, '\s', '', 'g'))`) where `kind = 'received' and not voided and bank_account_id is not null and reference is not null`. It is created after checking that current data passes.
+2. **`fn_client_fund_site_ok(p_site_id uuid) returns boolean`:**
+   - definition: `can_see_site(p_site_id) and (my_assigned_site() is null or my_assigned_site() = p_site_id)`;
+   - SQL, STABLE, `set search_path = public, pg_temp`;
+   - EXECUTE for authenticated only (it is used by RLS).
+3. **`fn_site_has_active_service_fee(p_site_id uuid) returns boolean`:** an active `site_contracts` row with `contract_model = 'service_fee'`. Same settings.
+4. **Ledger RLS:** the read policy is replaced, and becomes `fn_client_fund_site_ok(site_id) and has_any_role(md, accountant, ico, production_manager, assistant_production_manager)`. Same roles as now; no write policies.
+5. **`record_client_fund`** (same signature and return). Changes:
+   - `fn_client_fund_site_ok(p_site_id)`;
+   - a requisition, when given, must belong to the site;
+   - fund operating|diesel|delivery, with **delivery only when `fn_site_has_active_service_fee`**;
+   - adjustment needs `get_user_role() = 'md'` (primary, active);
+   - a received entry whose normalised reference is already recorded on that account is refused with a plain message ("This transfer is already recorded on <date> in the <fund> fund"). The unique index is the hard stop.
+   - Everything else is unchanged.
+6. **`void_client_fund_entry`** (same signature):
+   - `get_user_role() = 'md'`;
+   - locks the entry and requires `fn_client_fund_site_ok` on its site;
+   - otherwise unchanged.
+7. **`set_payment_request_client_fund`** is dropped and recreated as `(p_payment_request_id uuid, p_fund text, p_expected_fund text default null, p_check_expected boolean default false) returns jsonb`. Old two-argument calls still resolve.
+   - **Who and where:** MD, accountant or ICO (as now). Locks the request; requires `fn_client_fund_site_ok` on its site and a client site.
+   - **Fund rules:** fund in the set or NULL; **delivery only with an active service-fee contract**.
+   - **Stale and Delivery checks:**
+     - when `p_check_expected`, the current value must equal `p_expected_fund` (NULL-safe), or the call is refused: "Paid from was changed by someone else. Reload.";
+     - **a change to or from `delivery` requires `p_check_expected`**. Old screens can't send it: "Reload the app to change the Delivery fund";
+     - an unchanged value returns without writing.
+   - **The write:** set the transaction-local `app.client_fund_setter = 'on'`; update; assert exactly one row; then reset it.
+   - Returns `{id, client_fund}`.
+8. **Guard trigger `trg_payment_request_fund_guard`** (BEFORE INSERT OR UPDATE, named to run after the default trigger):
+   - **on insert:** a fund other than NULL or the automatic default needs `app.client_fund_setter = 'on'`;
+   - **on update, when the fund changes:** allowed only with the setter flag, or when the old value was the old automatic default and the new value is the new automatic default (the existing follow rule). Otherwise refused: "Only the MD, accountant or ICO can change Paid from";
+   - **delivery:** whenever the fund is `delivery` and the fund or site changes (or on insert), an active service-fee contract is required;
+   - a non-NULL fund needs a client site.
+   - Reviewed migrations that change funds set the same flag.
+9. **Audit trigger `trg_payment_request_fund_audit`** (AFTER UPDATE, when `client_fund` changes): one `payment_request_audit` row.
+   - **Fields:** action `set_client_fund`, old and new status both the current status, actor `auth.uid()` (or NULL for the system), name from the profile or 'System', role from the profile.
+   - **Reason:** "Paid from: <APCL|Operating fund|Diesel fund|Delivery fund> → <…>", ending " (by hand)" or " (automatic, after an edit)".
+   - Exactly one row per change. Labels only, no evidence.
+10. **`client_fund_summary`** (same signature; existing keys kept, new keys added):
+    - **Loop:** operating, diesel, delivery. Spent and pending use the tagged request's site.
+    - **spent** = for tagged `disbursed, closed, queried` requests, the **posted expense amount** (`expenses.payment_request_id`), falling back to the request amount only if no expense exists;
+    - **pending** = tagged `draft, ico_approved, md_approved, funded`, at request amount;
+    - **new per fund:** `mismatch_count` and `mismatch_amount`, for paid requests whose amount differs from the posted expense, or that have no expense;
+    - **untagged line:** the same paid statuses and expense amounts;
+    - **new top-level key:** `delivery_available` = `fn_site_has_active_service_fee`;
+    - read check: `fn_client_fund_site_ok` and the same five roles.
+11. **`client_fund_statement`** (same signature and row shape, plus `request_amount` and `mismatch` on request rows):
+    - refuses a fund outside the three;
+    - a request row is "spent" (amount = posted expense) for paid statuses, and "pending" for `draft, ico_approved, md_approved, funded`;
+    - other statuses are left out;
+    - same read check.
+12. **Grants:**
+    - `client_fund_entries`: revoke TRUNCATE, REFERENCES, TRIGGER and MAINTAIN from anon, authenticated and service_role, and SELECT from anon. Authenticated keeps SELECT under RLS; service_role keeps its DML.
+    - **Every new or replaced function:** `search_path = public, pg_temp`; revoke EXECUTE from public and anon; grant to authenticated (the RPCs and the two helpers); keep service_role.
+    - **The two trigger functions:** revoke from public, anon and authenticated (AGENTS §7).
+13. **Not changed:**
+    - `fn_default_client_fund` (no automatic Delivery; D1 deferred);
+    - no ledger or request rows written; no requisition touched;
     - no expense, revenue, invoice, receivable, stock or approval-chain change;
-    - no change to who can read or record client funds.
+    - no change to who can read or record client funds, except that assigned users are now held to their site.
 
-## Rollout order (compatibility)
+## Rollout order
 
-1. **DB migration.** Old screens keep working: the summary has a third fund the old screen ignores, and nothing is tagged `delivery`, so the old `PaidFrom` never meets it.
-2. **Codex screen PR**, merged and deployed.
-3. **Only then** may the MD, accountant or ICO set a payment request to "Delivery fund", by hand, with each change now audited. Claude lists Life Camp's delivery-cost requests (delivery diesel, loading/offloading, driver) for the MD to confirm, and the retagging is done on the screen.
+1. **DB migration.** Compatible with the deployed app:
+   - nothing is tagged or recorded as Delivery, and old screens can't create either;
+   - the old screen ignores the third fund card;
+   - the corrected pending/spent figures show at once.
+2. **Codex screen PR** merged and deployed. The MD tells staff to refresh (Claude drafts the message).
+3. **Recording the delivery money.** Claude reads the 22 Dec TAJ alert and gives the MD the exact date, amount, account label and transfer reference in chat; if anything is ambiguous, stop. The MD then records the delivery money on the Life Camp screen:
+   - Approved, 18 Dec 2026, ₦744,042.02, note "Bilaad approval email, Maryam Abdullahi, 18 Dec; REQ-001 delivery";
+   - Received, 22 Dec 2026, ₦744,042.02, TAJ revenue account, the transfer reference, note "Invoice APC-BG-DEL-2026-001; full, no WHT".
 
-Until step 2 ships, nobody sets `delivery` on a request: the old screen doesn't offer it and the migration doesn't do it.
+   Claude then checks read-only: exactly one non-void approved and one received delivery entry, and the Delivery balance up by ₦744,042.02 once.
+4. **Hand tagging.** Claude lists Life Camp's delivery-cost requests (delivery diesel, loading/offloading, driver) for the MD to confirm. They are tagged on the new screen, each audited. The 13 b33 corrections are **not** retagged.
 
-## Screens (Codex, after the DB is applied)
+## Screens (Codex, after step 1)
 
-- **`ClientFunds.jsx`** (service-fee sites only, as now):
-  - funds Operating, Diesel, **Delivery**, each with its summary line and statement;
-  - "Record money" offers Delivery as a fund;
-  - same roles as now.
+- **`ClientFunds.jsx`:**
+  - fund cards from the summary (operating, diesel and, when present, delivery);
+  - "Record money" offers Delivery only when `delivery_available`;
+  - the headline is no longer "<Client> owes APCL"; it reads "Spent ₦X more than received" or "Holding ₦X of <Client>'s money";
+  - the mismatch count is shown when not zero.
 - **`PaidFrom.jsx`:**
-  - adds "<Client> delivery fund" only where the site's contract is service-fee (pass the contract model in);
-  - **an unknown fund value is shown as itself, never as APCL or blank**, and changing it needs a deliberate choice.
-- **Statement wording:** "Spent" now includes closed requests, and "Pending" includes MD-approved and funded requests. No label changes.
-- **Tests and checks:**
-  - errors surfaced (no ₦0 on a failed load); `ConfirmDialog` only;
-  - 360px and 1280px Playwright with mocked data;
-  - vitest for the three funds, the delivery option's visibility and the unknown-value case.
+  - Delivery is offered only when the site's contract is service-fee;
+  - calls the setter with `p_expected_fund` (the value shown) and `p_check_expected: true`, and checks that the returned `client_fund` equals the choice before showing success;
+  - **an unknown value is shown as itself**, never APCL or blank.
+- **`paymentRequests.listUntagged`:** `disbursed, closed, queried`.
+- **Statement:** a request row with `mismatch` shows "Paid ₦X (request now ₦Y)".
+- **Rules:** errors shown, never ₦0 (AGENTS §8); `ConfirmDialog` only; 360px and 1280px Playwright with mocked data.
+- **vitest:** three funds, delivery visibility, the unknown value, stale refusal surfaced, the returned-value check, and untagged statuses.
 
 ## Tests (before applying; rolled-back DO blocks impersonating each role; synthetic rows only)
 
-- **Roles:**
-  - `record_client_fund`: MD and accountant can record operating, diesel and delivery at Life Camp; ICO, production manager, APM, site manager, BDM and anon are refused; adjustment is MD only;
-  - `set_payment_request_client_fund`: MD, accountant and ICO can, others are refused;
-  - summary and statement readable by exactly the five roles, with the site lock applied (an assigned APM at another site is refused);
-  - void is MD only.
-- **Boundaries:**
-  - delivery refused at Kado (full supply) and at a non-client site;
-  - a requisition from another site refused;
-  - a statement for an unknown fund refused.
-- **Audit:** a fund change writes exactly one audit row with old → new; the same value writes none.
+- **Roles and sites:**
+  - MD, accountant, ICO, production manager, APM, site manager, BDM, board and anon, plus inactive, expired-grant and mixed-role users, **assigned and unassigned**;
+  - an assigned user with a broad grant is refused at another site for: ledger rows (RLS), summary, statement, record, setter and void;
+  - direct table writes to `client_fund_entries` are denied.
+- **Delivery boundaries:**
+  - refused at Kado (full supply) and at a non-client site;
+  - a site whose service-fee contract is not active is refused;
+  - a requisition from another site is refused;
+  - an unknown fund in the statement is refused.
+- **Guard:**
+  - a requester inserting or updating `client_fund` directly (draft and queried) is refused unless it is the automatic default;
+  - a category edit moves the automatic fund and is audited;
+  - a site change of a Delivery request to Kado is refused;
+  - a NULL-to-value and a value-to-NULL change go through the setter.
+- **Setter:**
+  - a stale expected value is refused;
+  - a change to or from Delivery without `p_check_expected` is refused;
+  - an unchanged value writes nothing and no audit;
+  - exactly one audit row per change, with the right labels.
+- **Spent:**
+  - a synthetic disbursed request is queried, its amount edited and resolved: spent stays at the expense amount and the mismatch is flagged;
+  - closed and queried count as spent;
+  - untagged totals match.
+- **One credit:**
+  - the same received reference on the same account is refused, on another site or fund too, and after normalising spaces and case;
+  - it is allowed again after a void;
+  - cash receipts (no bank account) are unaffected.
 - **Figures:**
-  - summary and statement before and after for Life Camp and Kado: only "pending" changes (to the true md_approved/funded totals), plus the new delivery fund;
-  - spent, received, balance and client_owes for operating and diesel are identical;
-  - a synthetic closed tagged request counts as spent.
-- **Backfill:** three rows, guarded; a second run refuses; postconditions as above.
-- **Grants:** anon and authenticated hold no TRUNCATE, REFERENCES or TRIGGER on `client_fund_entries`; EXECUTE ACLs on all replaced functions as specified; read from the catalog.
-- **Unchanged:** no rows written to expenses, income_records, invoices or stock; `fn_default_client_fund` output identical for every live request.
-- **Rollback side effects:** none expected (no sequences, no notifications, no outbound mail). Checked before applying.
+  - before/after for Life Camp and Kado: only "pending" changes, to the totals above, plus the empty delivery fund;
+  - spent, received, balance and owes are identical for operating and diesel (no paid mismatches today).
+- **No side effects:** counts and sums unchanged for expenses, income_records, invoices, payments, `v_delivered_revenue` and stock_movements; no notices, no mail, no sequence use.
+- **Grants:** catalog checks of table privileges (including MAINTAIN), EXECUTE on every function and overload, and trigger function ACLs.
 
 ## Affected roles and final checks
 
 | Role | Change | Final check (production, real work only) |
 | --- | --- | --- |
-| MD | Sees Delivery on Life Camp funds; records and voids as now | MD, after the screen deploys: Life Camp shows Delivery asked/approved/received ₦744,042.02 |
-| Accountant | Can record Delivery and tag requests | **Gap:** DOXIX is not contacted (MD, 29 Dec). Claude checks read-only; the MD accepts the missing on-screen check in writing on the PR, or names someone |
-| ICO | Can tag Delivery | Kayode, the next time he tags a Life Camp request |
-| Production manager, APM | Read only, as now; new Delivery card | MD names the checker, or accepts the gap in writing |
+| MD | Delivery fund; records the delivery money; corrected figures | MD, at step 3 |
+| ICO | Can tag Delivery; stale check | Kayode, the next time he changes Paid from on a Life Camp request |
+| Accountant | Same as the ICO, plus recording | **Gap:** DOXIX is not contacted (MD, 29 Dec). Claude checks read-only. The MD accepts in writing on the PR, or names someone |
+| Production manager, APM | Read only; Delivery card; held to the assigned site | The MD names the checker, or accepts in writing |
 
-## Deferred decision (to the MD later, not needed for b30a)
+## For MD acceptance in writing (on the PR, before "ready")
 
-**D1:** should new delivery-fuel and loading/offloading requests at service-fee sites default to the Delivery fund? It needs the new screen live first, then a small follow-up migration.
+1. **Old tabs** opened before the screen deploys show two fund cards until refreshed. They can't change a Delivery tag (refused), but can still change operating/diesel/APCL as today, each now audited.
+2. **The 13 b33 corrections stay APCL** and are not retagged. Any audit on a pinned b33 request stops b33's undo.
+3. **Deferred:** `fn_default_client_fund` (D1); TRUNCATE held on `payment_requests` and `payment_request_audit` (their own follow-up).
+4. **Accountant, production manager and APM** on-screen checks (above).
 
 ## Out of scope
 
-- b30b (app invoices: numbering, PDF, approval cap, receipt allocation).
-- The default-fund rule (D1).
-- Retagging old requests (done by hand after the screen ships, with audit).
+- b30b (app invoices).
+- D1 (default Delivery tagging).
+- Retagging old requests (step 4, by hand).
 - REQ-001 diesel money paid to U.K AND CO (not recorded, MD 23 Dec).
 - The service-fee certificates.
 - WHT.
-- The wider default table ACLs.
+- The wider table-ACL clean-up.
 
 ## Gates
 
-1. ChatGPT second review of this spec (red list).
-2. MD go-ahead for the migration (DROP/ADD of two CHECK constraints; no data deleted).
-3. Claude writes the migration and the rolled-back tests; ChatGPT reviews the SQL before apply; Claude applies, then the `db/` record PR (md5 = live `statements[1]`).
-4. Codex builds the screen; Claude reviews; ChatGPT second review; the MD merges; read-only production check.
-5. Final checks (table above). The register is updated: delivery money recorded.
+1. ChatGPT second review of v2.
+2. MD go-ahead (DROP/ADD of two CHECKs, one policy replaced, the setter dropped and recreated; no data deleted).
+3. Claude writes the migration and the rolled-back tests; ChatGPT reviews the SQL before apply; Claude applies, then the `db/` record PR.
+4. Codex builds the screen; Claude reviews; ChatGPT second review; the MD merges; staff refresh.
+5. Step 3 (MD records, Claude verifies), step 4 (tagging), the final checks and the register update.
 
 ## Done when
 
-- Life Camp shows a Delivery fund with ₦744,042.02 asked, approved and received, from the evidence.
-- Delivery can be chosen by hand on payment requests at service-fee sites, and every fund change is audited.
-- Pending and spent figures are correct.
+- Life Camp shows a Delivery fund with ₦744,042.02 approved and received once, from the evidence.
+- Delivery can be chosen only by the MD, accountant or ICO, at a service-fee site, through the new screen, and every fund change is audited.
+- Spent follows the posted cost, pending is correct, and assigned users see only their site.
 - No other money figure changed.
 - Tests pass, the PRs are merged, and the final checks are done.
