@@ -1623,6 +1623,12 @@ Interim until A–C: Umar records Kado now; Abubakar gets a temporary assistant_
   - `set_payment_request_client_fund` writes no audit row;
   - anon and authenticated hold TRUNCATE on `client_fund_entries`.
   b30a corrects all four. The default-fund rule is unchanged (D1 deferred until the new screen is live).
+- **b30a parked; delivery money in the existing funds (MD, 31 Dec): "Ur recommedation is sound".** After two ChatGPT rounds (changes needed at `29ac7b3` and `09976ef`), a separate Delivery fund proved to need guard and audit triggers on every payment-request path, and clashed with b33's undo.
+  - **Instead,** Bilaad's ₦744,042.02 delivery money is recorded in the existing funds by the Addendum lines: **diesel ₦540,397.17** (delivery diesel, 270.20 L) and **operating ₦203,644.85** (loading ₦162,490 + driver ₦41,154.85);
+  - each is entered as approved on 18 Dec (Maryam Abdullahi's email) and received on 22 Dec (TAJ credit at 18:24:45 into the TAJ revenue account, "Abuja Precast Concrete LTD");
+  - the MD records them in the app (no code change); Claude verifies read-only;
+  - delivery diesel purchases already default to the diesel fund. Expense categories still separate Delivery Fuel from Production Fuel.
+  - **Still open:** the pending/spent figure fixes and the TRUNCATE grant found above, as a small follow-up.
 
 ### Client-site batches made automatically (MD 2026-11-26)
 - b21: handover form shows ready-to-hand-over count and next ready date, asks for a reason above it; Batches page tags Auto batches and blocks manual client-site batches.

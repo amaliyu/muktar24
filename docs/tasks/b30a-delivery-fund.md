@@ -2,7 +2,9 @@
 
 **Path:** red list (how money is recorded and shown; roles, RLS and grants on financial tables; AGENTS.md §5)  
 **Writer:** Claude (spec, database) · **App code:** Codex on `codex/b30a-delivery-fund` · **Reviewer:** Claude · **Second review (red list):** ChatGPT  
-**Branch:** `task/b30a-delivery-fund` · **Version 2 (31 Dec 2026).** No database change yet. v1 was reviewed by ChatGPT at `29ac7b3` (changes needed, 5 blocking). v2 answers it below.
+**Branch:** `task/b30a-delivery-fund` · **PARKED (MD, 31 Dec 2026): "Ur recommedation is sound".** The ₦744,042.02 is recorded in the existing diesel and operating funds instead, split by the Addendum lines (master plan). This spec is kept as a reference. ChatGPT's v2 review at `09976ef` (changes needed) is on PR #226.
+
+**Version 2 (31 Dec 2026).** No database change was made. v1 was reviewed by ChatGPT at `29ac7b3` (changes needed, 5 blocking). v2 answers it below.
 
 ## Goal (MD's words, and the split)
 
