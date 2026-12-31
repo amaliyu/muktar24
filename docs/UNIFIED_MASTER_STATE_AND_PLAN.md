@@ -1846,9 +1846,24 @@ Spec `docs/tasks/b33-lifecamp-pr-correction.md` (v6). **Applied 31 Dec 2026**; s
   - Migration `20261231203625_ico_notices_read_lifecamp_delivery_backfills` then marked those 7 notices read (MD, 31 Dec: "Ur recommedation"). Repo file md5 `53c3be748f459d83b15b237cc44ed375` = live `statements[1]`.
   - Rolled-back test first: 7 updated, 0 left unread, the 7 "paid" notices untouched, no other rows changed.
   - The requesters' "Your payment request was disbursed" notices stay (info only, no email).
-- **Fund cards after:** operating spent ₦286,550, balance ₦643,004.29; diesel spent ₦48,900, balance ₦491,497.17. Still overstated: roster wages are not counted against the operating fund (follow-up list).
-- **Not recorded, MD to decide:** 23 Dec ₦50,900 truck diesel to carry cement Kado→Life Camp plus ₦2,000 loading (whose cost); 19 Dec ₦3,000 driver allowance (site unclear); 30 Dec ₦8,000 Life Camp loading (after the statement's end).
-- **b37 batches:** these 7 Moniepoint debits are now recorded; exclude them from the December batch.
+- **Second round, same evening (MD, 31 Dec):** "23rd 50900 is a life camp cost for transport of cement and the balance of that diesel is still being used for delivery". The MD then sent the Moniepoint statement for the year to 31 Dec, which showed the 30 Dec ₦8,000.
+
+  | Ref | Site | Bank date | ₦ | Paid to | Category | Requester | Fund |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | APC-PR-00234 | Life Camp | 23 Dec | 48,900 | Abubakar Aliyu Suleman | Delivery Fuel (30 L; cement trip Kado→Life Camp, rest for deliveries) | Abubakar | diesel |
+  | APC-PR-00235 | Life Camp | 23 Dec | 2,000 | Abubakar Aliyu Suleman | Loading and Offloading (the borrowed cement) | Abubakar | operating |
+  | APC-PR-00236 | Life Camp | 30 Dec | 8,000 | Abubakar Muhammad | Loading and Offloading (ICO reviewed) | Abubakar | operating |
+
+  - 00234 and 00235 are one bank debit of ₦50,900 (16:33, "cement and delivery to life camp loan"), split as in Abubakar's WhatsApp request.
+  - Neither payment was in the app before, at any status.
+  - Migration `20261231205846_ico_notices_read_lifecamp_backfills_2` marked their 3 ICO "check" notices read (md5 `9864b09cd2f27784c4e56105a451dca7` = live). Rolled-back test first: 3 updated, 3 "paid" notices untouched, no other rows. The notices were created at 21:57 Lagos, so none could be emailed before quiet hours.
+- **Life Camp totals, both rounds:** ₦277,850 (diesel ₦97,800, operating ₦180,050).
+- **Fund cards after:** operating spent ₦296,550, balance ₦633,004.29; diesel spent ₦97,800, balance ₦442,597.17. Still overstated: roster wages are not counted against the operating fund (follow-up list).
+- **Not recorded:** 19 Dec ₦3,000 driver allowance (site unclear).
+- **b37 batches:** these 10 Moniepoint debit lines (9 bank debits) are now recorded; exclude them from the December batch. Seen in the year statement while matching, for b37 (not delivery, not entered):
+  - 28 Dec ₦52,000 narrated "labour kado" matches the 27 Dec Life Camp labour request;
+  - 30 Dec ₦48,900 narrated "labour life camp" matches the generator-diesel request;
+  - 30 Dec ₦12,000 "lnf kado" looks like APC-PR-00226, which is still a draft in the app.
 - **Follow-up (own task):** backfills should not raise the ICO "check" notice. APC-PR-00199 still has one such stale notice from 15 Dec.
 - **Not verified:** the DB connector runs as `postgres`. The entries themselves went through the real app as the MD, so only the MD's path was exercised.
 
